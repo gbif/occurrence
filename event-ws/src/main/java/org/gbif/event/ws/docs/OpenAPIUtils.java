@@ -428,6 +428,17 @@ public class OpenAPIUtils {
             explode = Explode.TRUE,
             in = ParameterIn.QUERY),
         @Parameter(
+            name = "marineRegion",
+            description =
+                "A Marine Regions identifier (MRGID) of an Exclusive Economic Zone (EEZ), International Hydrographic "
+                    + "Organization (IHO) sea area or Large Marine Ecosystem (LME), for example 5668. "
+                    + "See https://www.marineregions.org/.\n\n"
+                    + API_PARAMETER_MAY_BE_REPEATED,
+            array =
+                @ArraySchema(uniqueItems = true, schema = @Schema(implementation = String.class)),
+            explode = Explode.TRUE,
+            in = ParameterIn.QUERY),
+        @Parameter(
             name = "gbifId",
             description = "The unique GBIF key for a single event.",
             schema = @Schema(implementation = Long.class),

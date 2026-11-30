@@ -209,6 +209,7 @@ public class OccurrenceMapReader {
     putGadmFeature(interpretedOccurrence, GadmTerm.level3Name, GadmTerm.level3Gid, occurrence.getGadm().getLevel3());
     interpretedOccurrence.put(DwcTerm.higherGeography.simpleName(), getSimpleValueAndNormalizeDelimiters(occurrence.getHigherGeography()));
     interpretedOccurrence.put(DwcTerm.georeferencedBy.simpleName(), getSimpleValueAndNormalizeDelimiters(occurrence.getGeoreferencedBy()));
+    interpretedOccurrence.put(GbifTerm.marineRegion.simpleName(), joinStrings(occurrence.getMarineRegion()));
 
     extractMediaTypes(occurrence.getMedia())
       .ifPresent(mediaTypes -> interpretedOccurrence.put(GbifTerm.mediaType.simpleName(), mediaTypes));
