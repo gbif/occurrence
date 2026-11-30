@@ -673,7 +673,7 @@ public class OccurrenceSearchResource {
             in = ParameterIn.QUERY,
             example = "AFG.1.1.1_1"),
         @Parameter(
-            name = "marineRegion",
+            name = "marineRegionId",
             description =
                 "A Marine Regions identifier (MRGID) of an Exclusive Economic Zone (EEZ), International Hydrographic "
                     + "Organization (IHO) sea area or Large Marine Ecosystem (LME), for example 5668. "

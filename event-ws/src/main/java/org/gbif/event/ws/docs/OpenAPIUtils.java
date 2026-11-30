@@ -428,7 +428,7 @@ public class OpenAPIUtils {
             explode = Explode.TRUE,
             in = ParameterIn.QUERY),
         @Parameter(
-            name = "marineRegion",
+            name = "marineRegionId",
             description =
                 "A Marine Regions identifier (MRGID) of an Exclusive Economic Zone (EEZ), International Hydrographic "
                     + "Organization (IHO) sea area or Large Marine Ecosystem (LME), for example 5668. "
