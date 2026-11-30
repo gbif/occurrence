@@ -113,6 +113,7 @@ public enum EventEsField implements EsField {
   GADM_LEVEL_3_NAME(new BaseEsField("event.gadm.level3Name", GadmTerm.level3Name)),
 
   MARINE_REGION(new BaseEsField("event.marineRegion", GbifTerm.marineRegion)),
+  KBA_SITE_ID(new BaseEsField("event.kbaSiteId", GbifTerm.kbaSiteId)),
 
   //Location GBIF specific
   HAS_GEOSPATIAL_ISSUES(new BaseEsField("event.hasGeospatialIssue", GbifTerm.hasGeospatialIssues)),
@@ -302,6 +303,7 @@ public enum EventEsField implements EsField {
       .put(EventSearchParameter.GADM_LEVEL_2_GID, GADM_LEVEL_2_GID)
       .put(EventSearchParameter.GADM_LEVEL_3_GID, GADM_LEVEL_3_GID)
       .put(EventSearchParameter.MARINE_REGION, MARINE_REGION)
+      .put(EventSearchParameter.KBA_SITE_ID, KBA_SITE_ID)
       .put(EventSearchParameter.STATE_PROVINCE, STATE_PROVINCE)
       .put(EventSearchParameter.WATER_BODY, WATER_BODY)
       .put(EventSearchParameter.LICENSE, LICENSE)

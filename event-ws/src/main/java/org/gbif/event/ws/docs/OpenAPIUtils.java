@@ -439,6 +439,16 @@ public class OpenAPIUtils {
             explode = Explode.TRUE,
             in = ParameterIn.QUERY),
         @Parameter(
+            name = "kbaSiteId",
+            description =
+                "A Key Biodiversity Area (KBA) site identifier, for example 6385. "
+                    + "See https://www.keybiodiversityareas.org/.\n\n"
+                    + API_PARAMETER_MAY_BE_REPEATED,
+            array =
+                @ArraySchema(uniqueItems = true, schema = @Schema(implementation = String.class)),
+            explode = Explode.TRUE,
+            in = ParameterIn.QUERY),
+        @Parameter(
             name = "gbifId",
             description = "The unique GBIF key for a single event.",
             schema = @Schema(implementation = Long.class),
