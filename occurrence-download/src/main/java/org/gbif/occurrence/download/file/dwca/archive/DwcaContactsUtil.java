@@ -20,6 +20,7 @@ import org.gbif.api.vocabulary.ContactType;
 
 import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -36,10 +37,13 @@ import lombok.experimental.UtilityClass;
 @Slf4j
 public class DwcaContactsUtil {
 
+  // EnumSet.contains(null) returns false, whereas Set.of(...).contains(null) throws an NPE.
+  // Registry dataset contacts may have a null type (dataset_contact.type is nullable).
   private static final Set<ContactType> AUTHOR_TYPES =
-    Set.of(ContactType.ORIGINATOR, ContactType.AUTHOR, ContactType.POINT_OF_CONTACT);
+    EnumSet.of(ContactType.ORIGINATOR, ContactType.AUTHOR, ContactType.POINT_OF_CONTACT);
 
-  private static final Predicate<Contact> IS_AUTHOR_PREDICATE = contact -> AUTHOR_TYPES.contains(contact.getType()) || contact.isPrimary();
+  private static final Predicate<Contact> IS_AUTHOR_PREDICATE =
+    contact -> contact != null && (AUTHOR_TYPES.contains(contact.getType()) || contact.isPrimary());
 
   /**
    * Utility method that creates a Contact with a limited number of fields.
@@ -90,6 +94,9 @@ public class DwcaContactsUtil {
    * Iterates over the dataset contacts to find the first contact of author type.
    */
   private static Optional<Contact> findFirstAuthor(Dataset dataset) {
+     if (dataset.getContacts() == null) {
+       return Optional.empty();
+     }
      return dataset.getContacts().stream().filter(IS_AUTHOR_PREDICATE).findFirst();
   }
 
