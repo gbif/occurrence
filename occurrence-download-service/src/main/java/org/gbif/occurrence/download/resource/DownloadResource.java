@@ -74,6 +74,8 @@ import org.gbif.occurrence.download.service.CallbackService;
 import org.gbif.occurrence.download.service.PredicateFactory;
 import org.gbif.occurrence.download.util.SqlValidation;
 import org.gbif.occurrence.query.sql.HiveSqlQuery;
+import org.gbif.occurrence.search.es.RequestFieldsTranslator;
+import org.gbif.vocabulary.client.ConceptClient;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -113,6 +115,8 @@ public class DownloadResource {
 
   private final CallbackService callbackService;
 
+  private final ConceptClient conceptClient;
+
   private final String archiveServerUrl;
 
   private final DownloadType downloadType;
@@ -133,6 +137,7 @@ public class DownloadResource {
       @Value("${occurrence.download.archive_server.url}") String archiveServerUrl,
       DownloadRequestService service,
       CallbackService callbackService,
+      ConceptClient conceptClient,
       OccurrenceDownloadService occurrenceDownloadService,
       DownloadType downloadType,
       @Value("${defaultChecklistKey}") String defaultChecklistKey,
@@ -141,6 +146,7 @@ public class DownloadResource {
     this.archiveServerUrl = archiveServerUrl;
     this.requestService = service;
     this.callbackService = callbackService;
+    this.conceptClient = conceptClient;
     this.occurrenceDownloadService = occurrenceDownloadService;
     this.downloadType = downloadType;
     this.defaultChecklistKey = defaultChecklistKey;
@@ -760,7 +766,11 @@ public class DownloadResource {
 
       generatedSql.append(" FROM occurrence");
 
-      if (downloadRequest.getPredicate() != null) {
+      Predicate predicate = downloadRequest.getPredicate();
+      if (predicate != null) {
+        if (downloadType == DownloadType.OCCURRENCE) {
+          predicate = RequestFieldsTranslator.translateOccurrencePredicateFields(predicate, conceptClient);
+        }
         String generatedWhereClause =
             QueryVisitorsFactory.createSqlQueryVisitor(
                 this.denormalisedTaxonomy,
@@ -768,7 +778,7 @@ public class DownloadResource {
                 downloadRequest.getChecklistKey() != null ? downloadRequest.getChecklistKey().toString() : defaultChecklistKey,
                 "occurrence"
             )
-            .buildQuery(downloadRequest.getPredicate());
+            .buildQuery(predicate);
         // This is not pretty.
         generatedWhereClause = generatedWhereClause
           .replaceAll("\\byear\\b", "\"year\"")

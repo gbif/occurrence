@@ -14,17 +14,61 @@
 package org.gbif.occurrence.download.resource;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import java.util.List;
+import org.gbif.api.model.occurrence.DownloadFormat;
+import org.gbif.api.model.occurrence.DownloadType;
+import org.gbif.api.model.occurrence.PredicateDownloadRequest;
+import org.gbif.api.model.occurrence.SqlDownloadRequest;
 import org.gbif.api.model.occurrence.search.OccurrenceSearchParameter;
 import org.gbif.api.model.predicate.ConjunctionPredicate;
 import org.gbif.api.model.predicate.EqualsPredicate;
 import org.gbif.api.model.predicate.IsNotNullPredicate;
 import org.gbif.api.model.predicate.Predicate;
+import org.gbif.vocabulary.api.ConceptView;
+import org.gbif.vocabulary.client.ConceptClient;
+import org.gbif.vocabulary.model.Concept;
+import org.gbif.vocabulary.model.Tag;
 import org.junit.jupiter.api.Test;
 
 class DownloadResourceTest {
+
+  @Test
+  void downloadSqlTranslatesNamedGeologicalTimeRange() {
+    ConceptClient conceptClient = mock(ConceptClient.class);
+    Concept precambrian = new Concept();
+    precambrian.setName("Precambrian");
+    precambrian.setTags(List.of(Tag.of("startAge: 4600"), Tag.of("endAge: 538.8")));
+    Concept cambrian = new Concept();
+    cambrian.setName("Cambrian");
+    cambrian.setTags(List.of(Tag.of("startAge: 538.8"), Tag.of("endAge: 485.4")));
+    when(conceptClient.getFromLatestRelease("GeoTime", "Precambrian", false, false))
+        .thenReturn(new ConceptView(precambrian));
+    when(conceptClient.getFromLatestRelease("GeoTime", "Cambrian", false, false))
+        .thenReturn(new ConceptView(cambrian));
+
+    String checklist = "7ddf754f-d193-4cc9-b351-99906754a03b";
+    DownloadResource resource =
+        new DownloadResource(
+            "https://example.org", null, null, conceptClient, null, DownloadType.OCCURRENCE,
+            checklist, checklist, "{}");
+    PredicateDownloadRequest request =
+        new PredicateDownloadRequest(
+            new EqualsPredicate<>(OccurrenceSearchParameter.GEOLOGICAL_TIME, "Precambrian,Cambrian", false),
+            "example", List.of(), false, DownloadFormat.SIMPLE_CSV, DownloadType.OCCURRENCE,
+            null, null, null, null, null);
+
+    var response = resource.downloadSqlPost(request);
+
+    assertTrue(response.getStatusCode().is2xxSuccessful(), () -> String.valueOf(response.getBody()));
+    SqlDownloadRequest sql = assertInstanceOf(SqlDownloadRequest.class, response.getBody());
+    assertTrue(sql.getSql().contains("485.4"));
+    assertTrue(sql.getSql().contains("4600"));
+  }
 
   @Test
   void containsSequenceNotNullPredicateReturnsTrueForExactMatch() {

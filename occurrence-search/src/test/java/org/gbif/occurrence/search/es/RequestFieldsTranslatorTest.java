@@ -33,6 +33,15 @@ import static org.junit.jupiter.api.Assertions.*;
 public class RequestFieldsTranslatorTest {
 
   @Test
+  public void geoTimeTranslationKeepsNumericAges() {
+    Predicate predicate =
+        new EqualsPredicate<>(OccurrenceSearchParameter.GEOLOGICAL_TIME, "485.4,4600", false);
+
+    assertEquals(predicate, RequestFieldsTranslator.translateOccurrencePredicateFields(
+        predicate, new ConceptClientMock()));
+  }
+
+  @Test
   public void geoTimeTranslationTest() {
     Map<OccurrenceSearchParameter, Set<String>> params = new HashMap<>();
     params.put(OccurrenceSearchParameter.GEOLOGICAL_TIME, Set.of("mesozoic,cenozoic"));

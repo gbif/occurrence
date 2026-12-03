@@ -265,7 +265,6 @@ public class SqlValidation {
       RelDataType doubleRange = tdf.createStructType(Arrays.asList(
         new AbstractMap.SimpleEntry<>("gt", doubleType),
         new AbstractMap.SimpleEntry<>("lte", doubleType)));
-      RelDataType geologicalRange = tdf.createArrayType(keyValuePair, -1);
 
       //  Map definition - needed for multiple classifications
       RelDataType structMap = tdf.createMapType(varChar, varChar);
@@ -391,7 +390,7 @@ public class SqlValidation {
 
             case HiveDataTypes.GEOLOGICAL_RANGE_STRUCT:
               // geologicalTime
-              builder.add(field.getColumnName(), geologicalRange);
+              builder.add(field.getColumnName(), doubleRange);
               break;
 
             case HiveDataTypes.TYPE_CLASSIFICATION_STRUCT:

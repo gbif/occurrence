@@ -25,6 +25,7 @@ import org.gbif.vocabulary.api.ConceptView;
 import org.gbif.vocabulary.client.ConceptClient;
 import org.gbif.vocabulary.model.Tag;
 
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -40,6 +41,7 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.databind.node.TextNode;
 import com.google.common.base.Strings;
+import com.google.common.primitives.Doubles;
 
 import lombok.AllArgsConstructor;
 import lombok.NoArgsConstructor;
@@ -301,8 +303,12 @@ public class RequestFieldsTranslator {
       return geoTimeParam;
     }
 
+    String[] range = geoTimeParam.split(EsQueryUtils.RANGE_SEPARATOR, -1);
+    if (range.length <= 2 && Arrays.stream(range).allMatch(RequestFieldsTranslator::isNumericalAge)) {
+      return geoTimeParam;
+    }
+
     if (geoTimeParam.contains(EsQueryUtils.RANGE_SEPARATOR)) {
-      String[] range = geoTimeParam.split(",");
       String lowerBound = range[0];
       String higherBound = range[1];
 
@@ -365,6 +371,14 @@ public class RequestFieldsTranslator {
     }
 
     return geoTimeParam;
+  }
+
+  private static boolean isNumericalAge(String age) {
+    if (age.equals(EsQueryUtils.RANGE_WILDCARD)) {
+      return true;
+    }
+    Double value = Doubles.tryParse(age);
+    return value != null && Double.isFinite(value);
   }
 
   private static boolean isRangeContained(GeotimeAges ages, GeotimeAges agesContainer) {
