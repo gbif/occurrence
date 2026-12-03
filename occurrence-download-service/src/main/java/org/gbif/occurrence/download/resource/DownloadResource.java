@@ -883,12 +883,20 @@ public class DownloadResource {
     return value == null ? null : value.replaceAll("[\\r\\n]", "_");
   }
 
+  /** Compares two extension sets, treating null and empty as equivalent. */
+  private static boolean sameExtensions(
+      Set<org.gbif.api.vocabulary.Extension> a, Set<org.gbif.api.vocabulary.Extension> b) {
+    return Objects.equals(
+        a == null ? Collections.emptySet() : a, b == null ? Collections.emptySet() : b);
+  }
+
   /**
-   * Search existingDownloads for a download with a format and predicate matching newDownload.
+   * Search existingDownloads for a download with a format, type, predicate, extensions and
+   * checklist matching newDownload.
    *
    * @return The download key, if there's a match.
    */
-  private String matchExistingDownload(
+  static String matchExistingDownload(
       PagingResponse<Download> existingDownloads, PredicateDownloadRequest newDownload) {
     for (Download existingDownload : existingDownloads.getResults()) {
       if (existingDownload.getRequest() instanceof PredicateDownloadRequest) {
@@ -896,8 +904,15 @@ public class DownloadResource {
             (PredicateDownloadRequest) existingDownload.getRequest();
         if (newDownload.getFormat() == existingPredicateDownload.getFormat()
             && newDownload.getType() == existingPredicateDownload.getType()
+            && Objects.equals(newDownload.getPredicate(), existingPredicateDownload.getPredicate())
+            && sameExtensions(
+                newDownload.getVerbatimExtensions(),
+                existingPredicateDownload.getVerbatimExtensions())
+            && sameExtensions(
+                newDownload.getInterpretedExtensions(),
+                existingPredicateDownload.getInterpretedExtensions())
             && Objects.equals(
-                newDownload.getPredicate(), existingPredicateDownload.getPredicate())) {
+                newDownload.getChecklistKey(), existingPredicateDownload.getChecklistKey())) {
           LOG.info(
               "Found existing {} download {} ({}) matching new download request.",
               existingPredicateDownload.getFormat(),

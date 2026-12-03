@@ -13,15 +13,26 @@
  */
 package org.gbif.occurrence.download.resource;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Collections;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import org.gbif.api.model.common.paging.PagingResponse;
+import org.gbif.api.model.occurrence.Download;
+import org.gbif.api.model.occurrence.DownloadFormat;
+import org.gbif.api.model.occurrence.DownloadType;
+import org.gbif.api.model.occurrence.PredicateDownloadRequest;
 import org.gbif.api.model.occurrence.search.OccurrenceSearchParameter;
 import org.gbif.api.model.predicate.ConjunctionPredicate;
 import org.gbif.api.model.predicate.EqualsPredicate;
 import org.gbif.api.model.predicate.IsNotNullPredicate;
 import org.gbif.api.model.predicate.Predicate;
+import org.gbif.api.vocabulary.Extension;
 import org.junit.jupiter.api.Test;
 
 class DownloadResourceTest {
@@ -65,5 +76,133 @@ class DownloadResourceTest {
                 new EqualsPredicate<>(OccurrenceSearchParameter.COUNTRY, "GB", false)));
 
     assertFalse(DownloadResource.containsSequenceNotNullPredicate(predicate));
+  }
+
+  private static final Predicate DATASET_PREDICATE =
+      new EqualsPredicate<>(
+          OccurrenceSearchParameter.DATASET_KEY, "a2caded0-afda-4d79-b9c3-caae6da6f294", false);
+
+  private static PredicateDownloadRequest dwcaRequest(
+      Set<Extension> verbatimExtensions, Set<Extension> interpretedExtensions, UUID checklistKey) {
+    PredicateDownloadRequest request = new PredicateDownloadRequest();
+    request.setPredicate(DATASET_PREDICATE);
+    request.setFormat(DownloadFormat.DWCA);
+    request.setType(DownloadType.OCCURRENCE);
+    request.setVerbatimExtensions(verbatimExtensions);
+    request.setInterpretedExtensions(interpretedExtensions);
+    request.setChecklistKey(checklistKey);
+    return request;
+  }
+
+  private static PagingResponse<Download> existing(String key, PredicateDownloadRequest request) {
+    Download download = new Download();
+    download.setKey(key);
+    download.setRequest(request);
+    return new PagingResponse<>(0L, 50, 1L, List.of(download));
+  }
+
+  @Test
+  void matchExistingDownloadMatchesIdenticalRequest() {
+    PagingResponse<Download> downloads =
+        existing("1", dwcaRequest(Set.of(Extension.DNA_DERIVED_DATA), null, null));
+
+    assertEquals(
+        "1",
+        DownloadResource.matchExistingDownload(
+            downloads, dwcaRequest(Set.of(Extension.DNA_DERIVED_DATA), null, null)));
+  }
+
+  @Test
+  void matchExistingDownloadTreatsNullAndEmptyExtensionsAsEqual() {
+    PagingResponse<Download> downloads = existing("1", dwcaRequest(null, null, null));
+
+    assertEquals(
+        "1",
+        DownloadResource.matchExistingDownload(
+            downloads, dwcaRequest(Collections.emptySet(), Collections.emptySet(), null)));
+  }
+
+  @Test
+  void matchExistingDownloadDoesNotMatchDifferentVerbatimExtensions() {
+    PagingResponse<Download> downloads = existing("1", dwcaRequest(null, null, null));
+
+    assertNull(
+        DownloadResource.matchExistingDownload(
+            downloads, dwcaRequest(Set.of(Extension.DNA_DERIVED_DATA), null, null)));
+  }
+
+  @Test
+  void matchExistingDownloadDoesNotMatchDifferentInterpretedExtensions() {
+    PagingResponse<Download> downloads =
+        existing("1", dwcaRequest(null, Set.of(Extension.MULTIMEDIA), null));
+
+    assertNull(
+        DownloadResource.matchExistingDownload(
+            downloads, dwcaRequest(null, Set.of(Extension.DNA_DERIVED_DATA), null)));
+  }
+
+  @Test
+  void matchExistingDownloadDoesNotMatchDifferentMatchCase() {
+    PredicateDownloadRequest caseInsensitive = dwcaRequest(null, null, null);
+    caseInsensitive.setPredicate(
+        new EqualsPredicate<>(OccurrenceSearchParameter.RECORDED_BY, "Smith", false));
+    PredicateDownloadRequest caseSensitive = dwcaRequest(null, null, null);
+    caseSensitive.setPredicate(
+        new EqualsPredicate<>(OccurrenceSearchParameter.RECORDED_BY, "Smith", true));
+
+    assertNull(
+        DownloadResource.matchExistingDownload(existing("1", caseInsensitive), caseSensitive));
+  }
+
+  @Test
+  void matchExistingDownloadTreatsNullMatchCaseAsFalse() {
+    PredicateDownloadRequest nullMatchCase = dwcaRequest(null, null, null);
+    nullMatchCase.setPredicate(
+        new EqualsPredicate<>(OccurrenceSearchParameter.RECORDED_BY, "Smith", null));
+    PredicateDownloadRequest caseInsensitive = dwcaRequest(null, null, null);
+    caseInsensitive.setPredicate(
+        new EqualsPredicate<>(OccurrenceSearchParameter.RECORDED_BY, "Smith", false));
+
+    assertEquals(
+        "1", DownloadResource.matchExistingDownload(existing("1", nullMatchCase), caseInsensitive));
+  }
+
+  /**
+   * See https://github.com/gbif/occurrence/issues/499: the portal sends matchCase as null, while
+   * the persisted download has it as false.
+   */
+  @Test
+  void matchExistingDownloadMatchesPersistedFalseMatchCaseWithNullRequest() {
+    PredicateDownloadRequest persisted = dwcaRequest(null, null, null);
+    persisted.setPredicate(
+        new EqualsPredicate<>(OccurrenceSearchParameter.RECORDED_BY, "Smith", false));
+    PredicateDownloadRequest fromPortal = dwcaRequest(null, null, null);
+    fromPortal.setPredicate(
+        new EqualsPredicate<>(OccurrenceSearchParameter.RECORDED_BY, "Smith", null));
+
+    assertEquals(
+        "1", DownloadResource.matchExistingDownload(existing("1", persisted), fromPortal));
+  }
+
+  @Test
+  void matchExistingDownloadDoesNotMatchNullMatchCaseWithCaseSensitive() {
+    PredicateDownloadRequest nullMatchCase = dwcaRequest(null, null, null);
+    nullMatchCase.setPredicate(
+        new EqualsPredicate<>(OccurrenceSearchParameter.RECORDED_BY, "Smith", null));
+    PredicateDownloadRequest caseSensitive = dwcaRequest(null, null, null);
+    caseSensitive.setPredicate(
+        new EqualsPredicate<>(OccurrenceSearchParameter.RECORDED_BY, "Smith", true));
+
+    assertNull(
+        DownloadResource.matchExistingDownload(existing("1", nullMatchCase), caseSensitive));
+  }
+
+  @Test
+  void matchExistingDownloadDoesNotMatchDifferentChecklistKey() {
+    PagingResponse<Download> downloads = existing("1", dwcaRequest(null, null, null));
+
+    assertNull(
+        DownloadResource.matchExistingDownload(
+            downloads, dwcaRequest(null, null, UUID.randomUUID())));
   }
 }
