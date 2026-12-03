@@ -32,6 +32,7 @@ import org.gbif.api.vocabulary.Extension;
 import org.gbif.api.vocabulary.UserRole;
 import org.gbif.occurrence.download.resource.DownloadResource;
 import org.gbif.occurrence.download.service.CallbackService;
+import org.gbif.vocabulary.client.ConceptClient;
 import org.gbif.ws.security.UserRoles;
 
 import java.security.Principal;
@@ -233,6 +234,7 @@ public class OccurrenceDownloadResourceTest {
             archiveServerUrl,
             service,
             callbackService,
+            mock(ConceptClient.class),
             downloadService,
             Constants.NUB_DATASET_KEY.toString(),
             "7ddf754f-d193-4cc9-b351-99906754a03b",

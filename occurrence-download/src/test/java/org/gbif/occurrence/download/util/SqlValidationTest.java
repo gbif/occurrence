@@ -49,6 +49,16 @@ public class SqlValidationTest {
   }
 
   @Test
+  public void testGeologicalTimeBounds() throws Exception {
+    SqlValidation v = new SqlValidation("test", Map.of());
+    HiveSqlQuery q = v.validateAndParse("""
+        SELECT gbifid FROM occurrence
+        WHERE geologicaltime.gt >= 485.4 AND geologicaltime.lte <= 4600.0
+        """, false);
+    assertNotNull(q);
+  }
+
+  @Test
   public void testSQL() throws Exception {
     assertEquals(SqlDownloadFunction.values().length, SqlValidation.additionalSqlOperators().size());
     SqlValidation v = new SqlValidation("test", Map.of(Constants.NUB_DATASET_KEY.toString(), "gbif_classification"));

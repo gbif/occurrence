@@ -18,6 +18,7 @@ import org.gbif.api.service.occurrence.DownloadRequestService;
 import org.gbif.api.service.registry.OccurrenceDownloadService;
 import org.gbif.occurrence.download.resource.DownloadResource;
 import org.gbif.occurrence.download.service.CallbackService;
+import org.gbif.vocabulary.client.ConceptClient;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.context.config.annotation.RefreshScope;
@@ -75,6 +76,7 @@ public class OccurrenceDownloadResource extends DownloadResource {
       @Value("${occurrence.download.archive_server.url}") String archiveServerUrl,
       DownloadRequestService service,
       CallbackService callbackService,
+      ConceptClient conceptClient,
       OccurrenceDownloadService occurrenceDownloadService,
       @Value("${defaultChecklistKey}") String defaultChecklistKey,
       @Value("${denormalisedTaxonomy: 7ddf754f-d193-4cc9-b351-99906754a03b}") String denormalisedTaxonomy,
@@ -83,6 +85,7 @@ public class OccurrenceDownloadResource extends DownloadResource {
         archiveServerUrl,
         service,
         callbackService,
+        conceptClient,
         occurrenceDownloadService,
         DownloadType.OCCURRENCE,
         defaultChecklistKey,
