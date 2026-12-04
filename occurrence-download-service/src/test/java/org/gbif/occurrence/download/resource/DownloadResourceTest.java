@@ -30,7 +30,9 @@ import org.gbif.api.model.occurrence.PredicateDownloadRequest;
 import org.gbif.api.model.occurrence.search.OccurrenceSearchParameter;
 import org.gbif.api.model.predicate.ConjunctionPredicate;
 import org.gbif.api.model.predicate.EqualsPredicate;
+import org.gbif.api.model.predicate.InPredicate;
 import org.gbif.api.model.predicate.IsNotNullPredicate;
+import org.gbif.api.model.predicate.LikePredicate;
 import org.gbif.api.model.predicate.Predicate;
 import org.gbif.api.vocabulary.Extension;
 import org.junit.jupiter.api.Test;
@@ -188,6 +190,35 @@ class DownloadResourceTest {
     PredicateDownloadRequest fromPortal = dwcaRequest(null, null, null);
     fromPortal.setPredicate(
         new EqualsPredicate<>(OccurrenceSearchParameter.RECORDED_BY, "Smith", null));
+
+    assertEquals("1", match(existing("1", persisted), fromPortal));
+  }
+
+  private static PredicateDownloadRequest withPredicate(Predicate predicate) {
+    PredicateDownloadRequest request = dwcaRequest(null, null, null);
+    request.setPredicate(predicate);
+    return request;
+  }
+
+  /** See https://github.com/gbif/occurrence/issues/499, which used an in predicate. */
+  @Test
+  void matchExistingDownloadMatchesInPredicateWithNullAndFalseMatchCase() {
+    PredicateDownloadRequest persisted =
+        withPredicate(
+            new InPredicate<>(OccurrenceSearchParameter.RECORDED_BY, List.of("Smith", "Jones"), false));
+    PredicateDownloadRequest fromPortal =
+        withPredicate(
+            new InPredicate<>(OccurrenceSearchParameter.RECORDED_BY, List.of("Smith", "Jones"), null));
+
+    assertEquals("1", match(existing("1", persisted), fromPortal));
+  }
+
+  @Test
+  void matchExistingDownloadMatchesLikePredicateWithNullAndFalseMatchCase() {
+    PredicateDownloadRequest persisted =
+        withPredicate(new LikePredicate<>(OccurrenceSearchParameter.RECORDED_BY, "Smi*", false));
+    PredicateDownloadRequest fromPortal =
+        withPredicate(new LikePredicate<>(OccurrenceSearchParameter.RECORDED_BY, "Smi*", null));
 
     assertEquals("1", match(existing("1", persisted), fromPortal));
   }
