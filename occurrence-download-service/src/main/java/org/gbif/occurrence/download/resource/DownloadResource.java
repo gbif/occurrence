@@ -432,7 +432,7 @@ public class DownloadResource {
                 LocalDateTime.now().minus(35, ChronoUnit.DAYS),
                 false);
         String existingMonthlyDownload =
-            matchExistingDownload(monthlyDownloads, predicateDownloadRequest);
+            matchExistingDownload(monthlyDownloads, predicateDownloadRequest, defaultChecklistUuid);
         if (existingMonthlyDownload != null) {
           return existingMonthlyDownload;
         }
@@ -446,7 +446,8 @@ public class DownloadResource {
               EnumSet.of(PREPARING, RUNNING, SUCCEEDED, SUSPENDED),
               LocalDateTime.now().minus(48, ChronoUnit.HOURS),
               false);
-      String existingUserDownload = matchExistingDownload(userDownloads, predicateDownloadRequest);
+      String existingUserDownload = matchExistingDownload(
+              userDownloads, predicateDownloadRequest, defaultChecklistUuid);
       if (existingUserDownload != null) {
         return existingUserDownload;
       }
@@ -895,12 +896,16 @@ public class DownloadResource {
 
   /**
    * Search existingDownloads for a download with a format, type, predicate, extensions and
-   * checklist matching newDownload.
+   * checklist matching newDownload. A null checklist key is treated as defaultChecklistKey.
    *
    * @return The download key, if there's a match.
    */
   static String matchExistingDownload(
-      PagingResponse<Download> existingDownloads, PredicateDownloadRequest newDownload) {
+      PagingResponse<Download> existingDownloads,
+      PredicateDownloadRequest newDownload,
+      UUID defaultChecklistKey) {
+    UUID newChecklistKey =
+        Objects.requireNonNullElse(newDownload.getChecklistKey(), defaultChecklistKey);
     for (Download existingDownload : existingDownloads.getResults()) {
       if (existingDownload.getRequest() instanceof PredicateDownloadRequest) {
         PredicateDownloadRequest existingPredicateDownload =
@@ -915,7 +920,9 @@ public class DownloadResource {
                 newDownload.getInterpretedExtensions(),
                 existingPredicateDownload.getInterpretedExtensions())
             && Objects.equals(
-                newDownload.getChecklistKey(), existingPredicateDownload.getChecklistKey())) {
+                newChecklistKey,
+                Objects.requireNonNullElse(
+                    existingPredicateDownload.getChecklistKey(), defaultChecklistKey))) {
           LOG.info(
               "Found existing {} download {} ({}) matching new download request.",
               existingPredicateDownload.getFormat(),
@@ -924,12 +931,16 @@ public class DownloadResource {
           return existingDownload.getKey();
         } else {
           LOG.info(
-              "Download {} didn't match with new download with creator {}, format {}, type {} and predicate {}",
+              "Download {} didn't match with new download with creator {}, format {}, type {},"
+                  + " predicate {}, verbatimExtensions {}, interpretedExtensions {} and checklistKey {}",
               existingDownload.getKey(),
               newDownload.getCreator(),
               newDownload.getFormat(),
               newDownload.getType(),
-              newDownload.getPredicate());
+              newDownload.getPredicate(),
+              newDownload.getVerbatimExtensions(),
+              newDownload.getInterpretedExtensions(),
+              newChecklistKey);
         }
       } else {
         LOG.warn("Unexpected download type {}", existingDownload.getClass());
@@ -937,12 +948,16 @@ public class DownloadResource {
     }
 
     LOG.info(
-        "{} downloads found but none of them matched for user {}, format {}, type {} and predicate {}",
+        "{} downloads found but none of them matched for user {}, format {}, type {}, predicate {},"
+            + " verbatimExtensions {}, interpretedExtensions {} and checklistKey {}",
         existingDownloads.getCount(),
         newDownload.getCreator(),
         newDownload.getFormat(),
         newDownload.getType(),
-        newDownload.getPredicate());
+        newDownload.getPredicate(),
+        newDownload.getVerbatimExtensions(),
+        newDownload.getInterpretedExtensions(),
+        newChecklistKey);
 
     return null;
   }

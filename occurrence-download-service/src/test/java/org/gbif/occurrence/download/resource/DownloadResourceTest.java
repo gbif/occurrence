@@ -101,6 +101,14 @@ class DownloadResourceTest {
     return new PagingResponse<>(0L, 50, 1L, List.of(download));
   }
 
+  private static final UUID DEFAULT_CHECKLIST_KEY = UUID.randomUUID();
+
+  private static String match(
+      PagingResponse<Download> existingDownloads, PredicateDownloadRequest newDownload) {
+    return DownloadResource.matchExistingDownload(
+        existingDownloads, newDownload, DEFAULT_CHECKLIST_KEY);
+  }
+
   @Test
   void matchExistingDownloadMatchesIdenticalRequest() {
     PagingResponse<Download> downloads =
@@ -108,7 +116,7 @@ class DownloadResourceTest {
 
     assertEquals(
         "1",
-        DownloadResource.matchExistingDownload(
+        match(
             downloads, dwcaRequest(Set.of(Extension.DNA_DERIVED_DATA), null, null)));
   }
 
@@ -118,7 +126,7 @@ class DownloadResourceTest {
 
     assertEquals(
         "1",
-        DownloadResource.matchExistingDownload(
+        match(
             downloads, dwcaRequest(Collections.emptySet(), Collections.emptySet(), null)));
   }
 
@@ -127,7 +135,7 @@ class DownloadResourceTest {
     PagingResponse<Download> downloads = existing("1", dwcaRequest(null, null, null));
 
     assertNull(
-        DownloadResource.matchExistingDownload(
+        match(
             downloads, dwcaRequest(Set.of(Extension.DNA_DERIVED_DATA), null, null)));
   }
 
@@ -137,7 +145,7 @@ class DownloadResourceTest {
         existing("1", dwcaRequest(null, Set.of(Extension.MULTIMEDIA), null));
 
     assertNull(
-        DownloadResource.matchExistingDownload(
+        match(
             downloads, dwcaRequest(null, Set.of(Extension.DNA_DERIVED_DATA), null)));
   }
 
@@ -151,7 +159,7 @@ class DownloadResourceTest {
         new EqualsPredicate<>(OccurrenceSearchParameter.RECORDED_BY, "Smith", true));
 
     assertNull(
-        DownloadResource.matchExistingDownload(existing("1", caseInsensitive), caseSensitive));
+        match(existing("1", caseInsensitive), caseSensitive));
   }
 
   @Test
@@ -164,7 +172,7 @@ class DownloadResourceTest {
         new EqualsPredicate<>(OccurrenceSearchParameter.RECORDED_BY, "Smith", false));
 
     assertEquals(
-        "1", DownloadResource.matchExistingDownload(existing("1", nullMatchCase), caseInsensitive));
+        "1", match(existing("1", nullMatchCase), caseInsensitive));
   }
 
   /**
@@ -181,7 +189,7 @@ class DownloadResourceTest {
         new EqualsPredicate<>(OccurrenceSearchParameter.RECORDED_BY, "Smith", null));
 
     assertEquals(
-        "1", DownloadResource.matchExistingDownload(existing("1", persisted), fromPortal));
+        "1", match(existing("1", persisted), fromPortal));
   }
 
   @Test
@@ -194,7 +202,7 @@ class DownloadResourceTest {
         new EqualsPredicate<>(OccurrenceSearchParameter.RECORDED_BY, "Smith", true));
 
     assertNull(
-        DownloadResource.matchExistingDownload(existing("1", nullMatchCase), caseSensitive));
+        match(existing("1", nullMatchCase), caseSensitive));
   }
 
   private static PredicateDownloadRequest fastaRequest() {
@@ -234,7 +242,7 @@ class DownloadResourceTest {
     DownloadResource.prepareFastaRequest(newRequest);
 
     assertEquals(
-        "1", DownloadResource.matchExistingDownload(existing("1", persisted), newRequest));
+        "1", match(existing("1", persisted), newRequest));
   }
 
   @Test
@@ -242,7 +250,27 @@ class DownloadResourceTest {
     PagingResponse<Download> downloads = existing("1", dwcaRequest(null, null, null));
 
     assertNull(
-        DownloadResource.matchExistingDownload(
+        match(
             downloads, dwcaRequest(null, null, UUID.randomUUID())));
+  }
+
+  @Test
+  void matchExistingDownloadTreatsNullChecklistKeyAsDefault() {
+    assertEquals(
+        "1",
+        match(
+            existing("1", dwcaRequest(null, null, DEFAULT_CHECKLIST_KEY)),
+            dwcaRequest(null, null, null)));
+    assertEquals(
+        "1",
+        match(
+            existing("1", dwcaRequest(null, null, null)),
+            dwcaRequest(null, null, DEFAULT_CHECKLIST_KEY)));
+  }
+
+  @Test
+  void matchExistingDownloadDoesNotMatchNullChecklistKeyWithNonDefault() {
+    assertNull(
+        match(existing("1", dwcaRequest(null, null, null)), dwcaRequest(null, null, UUID.randomUUID())));
   }
 }
