@@ -115,9 +115,7 @@ class DownloadResourceTest {
         existing("1", dwcaRequest(Set.of(Extension.DNA_DERIVED_DATA), null, null));
 
     assertEquals(
-        "1",
-        match(
-            downloads, dwcaRequest(Set.of(Extension.DNA_DERIVED_DATA), null, null)));
+        "1", match(downloads, dwcaRequest(Set.of(Extension.DNA_DERIVED_DATA), null, null)));
   }
 
   @Test
@@ -125,18 +123,14 @@ class DownloadResourceTest {
     PagingResponse<Download> downloads = existing("1", dwcaRequest(null, null, null));
 
     assertEquals(
-        "1",
-        match(
-            downloads, dwcaRequest(Collections.emptySet(), Collections.emptySet(), null)));
+        "1", match(downloads, dwcaRequest(Collections.emptySet(), Collections.emptySet(), null)));
   }
 
   @Test
   void matchExistingDownloadDoesNotMatchDifferentVerbatimExtensions() {
     PagingResponse<Download> downloads = existing("1", dwcaRequest(null, null, null));
 
-    assertNull(
-        match(
-            downloads, dwcaRequest(Set.of(Extension.DNA_DERIVED_DATA), null, null)));
+    assertNull(match(downloads, dwcaRequest(Set.of(Extension.DNA_DERIVED_DATA), null, null)));
   }
 
   @Test
@@ -144,9 +138,7 @@ class DownloadResourceTest {
     PagingResponse<Download> downloads =
         existing("1", dwcaRequest(null, Set.of(Extension.MULTIMEDIA), null));
 
-    assertNull(
-        match(
-            downloads, dwcaRequest(null, Set.of(Extension.DNA_DERIVED_DATA), null)));
+    assertNull(match(downloads, dwcaRequest(null, Set.of(Extension.DNA_DERIVED_DATA), null)));
   }
 
   @Test
@@ -158,8 +150,7 @@ class DownloadResourceTest {
     caseSensitive.setPredicate(
         new EqualsPredicate<>(OccurrenceSearchParameter.RECORDED_BY, "Smith", true));
 
-    assertNull(
-        match(existing("1", caseInsensitive), caseSensitive));
+    assertNull(match(existing("1", caseInsensitive), caseSensitive));
   }
 
   @Test
@@ -171,8 +162,7 @@ class DownloadResourceTest {
     caseInsensitive.setPredicate(
         new EqualsPredicate<>(OccurrenceSearchParameter.RECORDED_BY, "Smith", false));
 
-    assertEquals(
-        "1", match(existing("1", nullMatchCase), caseInsensitive));
+    assertEquals("1", match(existing("1", nullMatchCase), caseInsensitive));
   }
 
   /**
@@ -188,8 +178,7 @@ class DownloadResourceTest {
     fromPortal.setPredicate(
         new EqualsPredicate<>(OccurrenceSearchParameter.RECORDED_BY, "Smith", null));
 
-    assertEquals(
-        "1", match(existing("1", persisted), fromPortal));
+    assertEquals("1", match(existing("1", persisted), fromPortal));
   }
 
   @Test
@@ -201,8 +190,7 @@ class DownloadResourceTest {
     caseSensitive.setPredicate(
         new EqualsPredicate<>(OccurrenceSearchParameter.RECORDED_BY, "Smith", true));
 
-    assertNull(
-        match(existing("1", nullMatchCase), caseSensitive));
+    assertNull(match(existing("1", nullMatchCase), caseSensitive));
   }
 
   private static PredicateDownloadRequest fastaRequest() {
@@ -241,17 +229,14 @@ class DownloadResourceTest {
     PredicateDownloadRequest newRequest = fastaRequest();
     DownloadResource.prepareFastaRequest(newRequest);
 
-    assertEquals(
-        "1", match(existing("1", persisted), newRequest));
+    assertEquals("1", match(existing("1", persisted), newRequest));
   }
 
   @Test
   void matchExistingDownloadDoesNotMatchDifferentChecklistKey() {
     PagingResponse<Download> downloads = existing("1", dwcaRequest(null, null, null));
 
-    assertNull(
-        match(
-            downloads, dwcaRequest(null, null, UUID.randomUUID())));
+    assertNull(match(downloads, dwcaRequest(null, null, UUID.randomUUID())));
   }
 
   @Test
@@ -271,6 +256,8 @@ class DownloadResourceTest {
   @Test
   void matchExistingDownloadDoesNotMatchNullChecklistKeyWithNonDefault() {
     assertNull(
-        match(existing("1", dwcaRequest(null, null, null)), dwcaRequest(null, null, UUID.randomUUID())));
+        match(
+            existing("1", dwcaRequest(null, null, null)),
+            dwcaRequest(null, null, UUID.randomUUID())));
   }
 }
