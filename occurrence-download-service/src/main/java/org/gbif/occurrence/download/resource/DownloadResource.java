@@ -412,25 +412,11 @@ public class DownloadResource {
     assertLoginMatches(downloadRequest, authentication, userAuthenticated);
     assertValidChecklistKey(downloadRequest.getChecklistKey());
 
+    // Must run before matching existing downloads, since persisted FASTA requests already have
+    // these adjustments applied.
     if (downloadRequest.getFormat() == DownloadFormat.FASTA_ARCHIVE
         && downloadRequest instanceof PredicateDownloadRequest predicateDownloadRequest) {
-
-      Predicate existingPredicate = predicateDownloadRequest.getPredicate();
-      if (!containsSequenceNotNullPredicate(existingPredicate)) {
-        // we add an extra filter to only include records with sequences
-        IsNotNullPredicate<OccurrenceSearchParameter> notNullSequencePredicate =
-            new IsNotNullPredicate<>(OccurrenceSearchParameter.NUCLEOTIDE_SEQUENCE_SEQUENCE);
-
-        List<Predicate> predicates = new ArrayList<>();
-        predicates.add(notNullSequencePredicate);
-
-        if (existingPredicate != null) {
-          predicates.add(existingPredicate);
-        }
-
-        ConjunctionPredicate predicateWithFastaFilter = new ConjunctionPredicate(predicates);
-        predicateDownloadRequest.setPredicate(predicateWithFastaFilter);
-      }
+      prepareFastaRequest(predicateDownloadRequest);
     }
 
     if (!checkUserInRole(authentication, REGISTRY_ADMIN)
@@ -482,14 +468,6 @@ public class DownloadResource {
         LOG.error("SQL is invalid with unexpected exception: "+e.getMessage(), e);
         throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage(), e);
       }
-    }
-
-    if (downloadRequest.getFormat().equals(DownloadFormat.FASTA_ARCHIVE)
-        && downloadRequest instanceof PredicateDownloadRequest predicateDownloadRequest) {
-      Set<org.gbif.api.vocabulary.Extension> verbatimExtensions =
-          new HashSet<>(predicateDownloadRequest.getVerbatimExtensions());
-      verbatimExtensions.add(org.gbif.api.vocabulary.Extension.DNA_DERIVED_DATA);
-      predicateDownloadRequest.setVerbatimExtensions(verbatimExtensions);
     }
 
     try {
@@ -881,6 +859,31 @@ public class DownloadResource {
   /** Removes line breaks from user-supplied values so they can't forge log lines. */
   private static String forLog(String value) {
     return value == null ? null : value.replaceAll("[\\r\\n]", "_");
+  }
+
+  /**
+   * Adjusts a FASTA download request: restricts the predicate to records with a sequence and
+   * includes the DNA derived data verbatim extension.
+   */
+  static void prepareFastaRequest(PredicateDownloadRequest request) {
+    Predicate existingPredicate = request.getPredicate();
+    if (!containsSequenceNotNullPredicate(existingPredicate)) {
+      // we add an extra filter to only include records with sequences
+      List<Predicate> predicates = new ArrayList<>();
+      predicates.add(
+          new IsNotNullPredicate<>(OccurrenceSearchParameter.NUCLEOTIDE_SEQUENCE_SEQUENCE));
+      if (existingPredicate != null) {
+        predicates.add(existingPredicate);
+      }
+      request.setPredicate(new ConjunctionPredicate(predicates));
+    }
+
+    Set<org.gbif.api.vocabulary.Extension> verbatimExtensions =
+        request.getVerbatimExtensions() == null
+            ? new HashSet<>()
+            : new HashSet<>(request.getVerbatimExtensions());
+    verbatimExtensions.add(org.gbif.api.vocabulary.Extension.DNA_DERIVED_DATA);
+    request.setVerbatimExtensions(verbatimExtensions);
   }
 
   /** Compares two extension sets, treating null and empty as equivalent. */

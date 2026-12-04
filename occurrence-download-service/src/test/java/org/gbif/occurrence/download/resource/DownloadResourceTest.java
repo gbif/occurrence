@@ -197,6 +197,46 @@ class DownloadResourceTest {
         DownloadResource.matchExistingDownload(existing("1", nullMatchCase), caseSensitive));
   }
 
+  private static PredicateDownloadRequest fastaRequest() {
+    PredicateDownloadRequest request = dwcaRequest(null, null, null);
+    request.setFormat(DownloadFormat.FASTA_ARCHIVE);
+    return request;
+  }
+
+  @Test
+  void prepareFastaRequestAddsSequenceFilterAndDnaExtension() {
+    PredicateDownloadRequest request = fastaRequest();
+
+    DownloadResource.prepareFastaRequest(request);
+
+    assertTrue(DownloadResource.containsSequenceNotNullPredicate(request.getPredicate()));
+    assertEquals(Set.of(Extension.DNA_DERIVED_DATA), request.getVerbatimExtensions());
+  }
+
+  @Test
+  void prepareFastaRequestIsIdempotent() {
+    PredicateDownloadRequest once = fastaRequest();
+    DownloadResource.prepareFastaRequest(once);
+    PredicateDownloadRequest twice = fastaRequest();
+    DownloadResource.prepareFastaRequest(twice);
+    DownloadResource.prepareFastaRequest(twice);
+
+    assertEquals(once.getPredicate(), twice.getPredicate());
+    assertEquals(once.getVerbatimExtensions(), twice.getVerbatimExtensions());
+  }
+
+  /** A persisted FASTA download already has the FASTA adjustments; a new request must match it. */
+  @Test
+  void matchExistingDownloadMatchesPreparedFastaRequest() {
+    PredicateDownloadRequest persisted = fastaRequest();
+    DownloadResource.prepareFastaRequest(persisted);
+    PredicateDownloadRequest newRequest = fastaRequest();
+    DownloadResource.prepareFastaRequest(newRequest);
+
+    assertEquals(
+        "1", DownloadResource.matchExistingDownload(existing("1", persisted), newRequest));
+  }
+
   @Test
   void matchExistingDownloadDoesNotMatchDifferentChecklistKey() {
     PagingResponse<Download> downloads = existing("1", dwcaRequest(null, null, null));
