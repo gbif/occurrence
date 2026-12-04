@@ -142,6 +142,17 @@ class DownloadResourceTest {
   }
 
   @Test
+  void matchExistingDownloadIgnoresExtensionsForFormatsWithoutExtensions() {
+    PredicateDownloadRequest persisted = dwcaRequest(null, null, null);
+    persisted.setFormat(DownloadFormat.SIMPLE_CSV);
+    PredicateDownloadRequest newRequest =
+        dwcaRequest(Set.of(Extension.DNA_DERIVED_DATA), Set.of(Extension.MULTIMEDIA), null);
+    newRequest.setFormat(DownloadFormat.SIMPLE_CSV);
+
+    assertEquals("1", match(existing("1", persisted), newRequest));
+  }
+
+  @Test
   void matchExistingDownloadDoesNotMatchDifferentMatchCase() {
     PredicateDownloadRequest caseInsensitive = dwcaRequest(null, null, null);
     caseInsensitive.setPredicate(

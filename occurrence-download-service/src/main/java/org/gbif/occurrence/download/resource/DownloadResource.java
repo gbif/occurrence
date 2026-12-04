@@ -887,6 +887,11 @@ public class DownloadResource {
     request.setVerbatimExtensions(verbatimExtensions);
   }
 
+  /** Only these formats include extensions in the download; the others ignore them. */
+  private static boolean usesExtensions(DownloadFormat format) {
+    return format == DownloadFormat.DWCA || format == DownloadFormat.FASTA_ARCHIVE;
+  }
+
   /** Compares two extension sets, treating null and empty as equivalent. */
   private static boolean sameExtensions(
       Set<org.gbif.api.vocabulary.Extension> a, Set<org.gbif.api.vocabulary.Extension> b) {
@@ -913,12 +918,13 @@ public class DownloadResource {
         if (newDownload.getFormat() == existingPredicateDownload.getFormat()
             && newDownload.getType() == existingPredicateDownload.getType()
             && Objects.equals(newDownload.getPredicate(), existingPredicateDownload.getPredicate())
-            && sameExtensions(
-                newDownload.getVerbatimExtensions(),
-                existingPredicateDownload.getVerbatimExtensions())
-            && sameExtensions(
-                newDownload.getInterpretedExtensions(),
-                existingPredicateDownload.getInterpretedExtensions())
+            && (!usesExtensions(newDownload.getFormat())
+                || (sameExtensions(
+                        newDownload.getVerbatimExtensions(),
+                        existingPredicateDownload.getVerbatimExtensions())
+                    && sameExtensions(
+                        newDownload.getInterpretedExtensions(),
+                        existingPredicateDownload.getInterpretedExtensions())))
             && Objects.equals(
                 newChecklistKey,
                 Objects.requireNonNullElse(
