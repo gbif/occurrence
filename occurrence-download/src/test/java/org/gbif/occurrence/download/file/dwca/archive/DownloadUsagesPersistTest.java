@@ -19,9 +19,12 @@ import org.gbif.api.vocabulary.License;
 import org.junit.jupiter.api.Test;
 
 import static org.gbif.occurrence.download.file.dwca.archive.Datasets.testUsages;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -42,6 +45,16 @@ public class DownloadUsagesPersistTest {
 
     // Verify the mock occurrence download service is called
     verify(occurrenceDownloadService, times(1)).createUsages(anyString(), any());
+  }
+
+  @Test
+  public void persistUsagesPropagatesRegistryFailure() {
+    OccurrenceDownloadService service = mock(OccurrenceDownloadService.class);
+    IllegalStateException failure = new IllegalStateException("registry unavailable");
+    doThrow(failure).when(service).createUsages(anyString(), any());
+
+    assertSame(failure, assertThrows(IllegalStateException.class,
+        () -> DownloadUsagesPersist.create(service).persistUsages("1", testUsages(1))));
   }
 
   /** Tests the DownloadUsagesPersist.update method. */
