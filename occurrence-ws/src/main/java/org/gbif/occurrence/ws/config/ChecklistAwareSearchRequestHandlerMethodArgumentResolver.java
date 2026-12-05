@@ -190,8 +190,9 @@ public class ChecklistAwareSearchRequestHandlerMethodArgumentResolver
     if (!OccurrenceSearchParameter.COUNTRY.equals(parameter)) {
       return value;
     }
-    String code = value.toUpperCase(Locale.ROOT);
-    if (!value.matches("[A-Za-z]{2}") || Country.fromIsoCode(code) == null) {
+    String code =
+        value != null && value.matches("[A-Za-z]{2}") ? value.toUpperCase(Locale.ROOT) : null;
+    if (code == null || Country.fromIsoCode(code) == null) {
       throw new IllegalArgumentException("Parameter country must be a valid 2-letter country code");
     }
     return code;
