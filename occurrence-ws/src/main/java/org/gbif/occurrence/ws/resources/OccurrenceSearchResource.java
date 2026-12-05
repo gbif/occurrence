@@ -42,6 +42,7 @@ import org.slf4j.LoggerFactory;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -51,6 +52,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 import io.swagger.v3.oas.annotations.Hidden;
 import io.swagger.v3.oas.annotations.Operation;
@@ -179,9 +181,9 @@ public class OccurrenceSearchResource {
         in = ParameterIn.QUERY),
       @Parameter(
         name = "facetMincount",
-        description = "Used in combination with the facet parameter. Set facetMincount={#} to exclude facets with a " +
-          "count less than {#}, e.g. [/search?facet=basisOfRecord&limit=0&facetMincount=10000](https://api.gbif.org/v1/occurrence/search?facet=basisOfRecord&limit=0&facetMincount=1000000].",
-        schema = @Schema(implementation = Integer.class),
+        description = "The minimum number of matching occurrences for a facet value. Set facetMincount to a positive integer to exclude facets with a " +
+          "count below that threshold, e.g. [/search?facet=basisOfRecord&limit=0&facetMincount=10000](https://api.gbif.org/v1/occurrence/search?facet=basisOfRecord&limit=0&facetMincount=10000).",
+        schema = @Schema(implementation = Integer.class, minimum = "1"),
         in = ParameterIn.QUERY),
       @Parameter(
         name = "facetMultiselect",
@@ -1711,6 +1713,7 @@ public class OccurrenceSearchResource {
   @GetMapping
   public SearchResponse<Occurrence, OccurrenceSearchParameter> search(
       @ParameterObject OccurrenceSearchRequest request) {
+    validateFacetMinCount(request);
     LOG.debug("Executing query, parameters {}, limit {}, offset {}", request.getParameters(), request.getLimit(),
               request.getOffset());
     return searchService.search(request);
@@ -1722,9 +1725,17 @@ public class OccurrenceSearchResource {
   @Hidden
   @PostMapping
   public SearchResponse<Occurrence,OccurrenceSearchParameter> postSearch(@NotNull @Valid @RequestBody OccurrenceSearchRequest request) {
+    validateFacetMinCount(request);
     LOG.debug("Executing post query, parameters {}, limit {}, offset {}", request.getParameters(), request.getLimit(),
       request.getOffset());
     return searchService.search(request);
+  }
+
+  static void validateFacetMinCount(OccurrenceSearchRequest request) {
+    Integer minCount = request.getFacetMinCount();
+    if (minCount != null && minCount < 1) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "facetMincount must be at least 1");
+    }
   }
 
   @Hidden
