@@ -52,7 +52,7 @@ public class OccurrenceSpeciesMultimediaResource {
                                                                                                       @PathVariable("taxonKey") String taxonKey,
                                                                                                       @RequestParam("mediaType") String mediaType,
                                                                                                       @RequestParam("limit") int limit,
-                                                                                                      @RequestParam("offset") int offset)  {
+                                                                                                      @RequestParam(value = "offset", defaultValue = "0") int offset)  {
     return occurrenceSpeciesMultimediaService.queryMediaInfo(checklistKey, taxonKey, mediaType, Math.max(limit,0), Math.max(offset,0));
   }
 
@@ -68,7 +68,7 @@ public class OccurrenceSpeciesMultimediaResource {
   public OccurrenceSpeciesMultimediaServiceImpl.TaxonMultimediaSearchResponse listMultimediaBySpecies(@PathVariable("taxonKey") String taxonKey,
                                                                                                       @RequestParam("mediaType") String mediaType,
                                                                                                       @RequestParam("limit") int limit,
-                                                                                                      @RequestParam("offset") int offset)  {
+                                                                                                      @RequestParam(value = "offset", defaultValue = "0") int offset)  {
     return occurrenceSpeciesMultimediaService.queryMediaInfo(defaultChecklistKey, taxonKey, mediaType, Math.max(limit,0), Math.max(offset,0));
   }
 
