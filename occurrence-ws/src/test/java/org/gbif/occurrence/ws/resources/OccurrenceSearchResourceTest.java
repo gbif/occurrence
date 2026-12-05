@@ -42,10 +42,12 @@ public class OccurrenceSearchResourceTest {
     request.setFacetMinCount(1);
     OccurrenceSearchResource.validateFacetMinCount(request);
 
-    request.setFacetMinCount(0);
-    ResponseStatusException error =
-        assertThrows(ResponseStatusException.class, () -> OccurrenceSearchResource.validateFacetMinCount(request));
-    assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
+    for (int minCount : new int[] {0, -1}) {
+      request.setFacetMinCount(minCount);
+      ResponseStatusException error =
+          assertThrows(ResponseStatusException.class, () -> OccurrenceSearchResource.validateFacetMinCount(request));
+      assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
+    }
   }
 
   @Test
