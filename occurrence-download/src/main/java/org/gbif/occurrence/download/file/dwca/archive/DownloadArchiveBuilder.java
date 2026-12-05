@@ -162,7 +162,7 @@ public class DownloadArchiveBuilder {
         appendPreCompressedFile(
             out,
             new Path(configuration.getExtensionDataFileName(extensionTable)),
-            "verbatim/" + extensionTable.getHiveTableName() + ".txt",
+            VERBATIM_EXTENSIONS_DIRECTORY + "/" + extensionTable.getHiveTableName() + ".txt",
             HeadersFileUtil.getExtensionInterpretedHeader(extensionTable));
       }
     }
