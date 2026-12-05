@@ -172,7 +172,7 @@ def verify_dna_verbatim_file(zip_content, should_exist, download_key):
     with zipfile.ZipFile(zip_content) as zip_ref:
         file_list = zip_ref.namelist()
 
-        verbatim_file = "verbatim/dnaderiveddata.txt"
+        verbatim_file = "verbatim_extensions/dnaderiveddata.txt"
         verbatim_exists = verbatim_file in file_list
 
         if should_exist:
@@ -239,7 +239,7 @@ def verify_fasta_files(zip_content, download_key, include_interpreted_dna_extens
         required_files = [
             "sequences.fasta",
             "sequences.txt",
-            "verbatim/dnaderiveddata.txt",
+            "verbatim_extensions/dnaderiveddata.txt",
             "citations.txt",
         ]
 
@@ -258,11 +258,11 @@ def verify_fasta_files(zip_content, download_key, include_interpreted_dna_extens
                     return False
 
         # Verbatim DNA file is mandatory in FASTA and must include header + at least one data row.
-        with zip_ref.open("verbatim/dnaderiveddata.txt") as f:
+        with zip_ref.open("verbatim_extensions/dnaderiveddata.txt") as f:
             lines = f.read().decode("utf-8").strip().split("\n")
             non_empty_lines = [line for line in lines if line.strip()]
             if len(non_empty_lines) < 2:
-                print(f"FAIL {download_key}: verbatim/dnaderiveddata.txt must include header and at least one data line")
+                print(f"FAIL {download_key}: verbatim_extensions/dnaderiveddata.txt must include header and at least one data line")
                 return False
 
         with zip_ref.open("citations.txt") as f:
