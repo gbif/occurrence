@@ -412,25 +412,11 @@ public class DownloadResource {
     assertLoginMatches(downloadRequest, authentication, userAuthenticated);
     assertValidChecklistKey(downloadRequest.getChecklistKey());
 
+    // Must run before matching existing downloads, since persisted FASTA requests already have
+    // these adjustments applied.
     if (downloadRequest.getFormat() == DownloadFormat.FASTA_ARCHIVE
         && downloadRequest instanceof PredicateDownloadRequest predicateDownloadRequest) {
-
-      Predicate existingPredicate = predicateDownloadRequest.getPredicate();
-      if (!containsSequenceNotNullPredicate(existingPredicate)) {
-        // we add an extra filter to only include records with sequences
-        IsNotNullPredicate<OccurrenceSearchParameter> notNullSequencePredicate =
-            new IsNotNullPredicate<>(OccurrenceSearchParameter.NUCLEOTIDE_SEQUENCE_SEQUENCE);
-
-        List<Predicate> predicates = new ArrayList<>();
-        predicates.add(notNullSequencePredicate);
-
-        if (existingPredicate != null) {
-          predicates.add(existingPredicate);
-        }
-
-        ConjunctionPredicate predicateWithFastaFilter = new ConjunctionPredicate(predicates);
-        predicateDownloadRequest.setPredicate(predicateWithFastaFilter);
-      }
+      prepareFastaRequest(predicateDownloadRequest);
     }
 
     if (!checkUserInRole(authentication, REGISTRY_ADMIN)
@@ -446,7 +432,7 @@ public class DownloadResource {
                 LocalDateTime.now().minus(35, ChronoUnit.DAYS),
                 false);
         String existingMonthlyDownload =
-            matchExistingDownload(monthlyDownloads, predicateDownloadRequest);
+            matchExistingDownload(monthlyDownloads, predicateDownloadRequest, defaultChecklistUuid);
         if (existingMonthlyDownload != null) {
           return existingMonthlyDownload;
         }
@@ -460,7 +446,8 @@ public class DownloadResource {
               EnumSet.of(PREPARING, RUNNING, SUCCEEDED, SUSPENDED),
               LocalDateTime.now().minus(48, ChronoUnit.HOURS),
               false);
-      String existingUserDownload = matchExistingDownload(userDownloads, predicateDownloadRequest);
+      String existingUserDownload = matchExistingDownload(
+              userDownloads, predicateDownloadRequest, defaultChecklistUuid);
       if (existingUserDownload != null) {
         return existingUserDownload;
       }
@@ -482,14 +469,6 @@ public class DownloadResource {
         LOG.error("SQL is invalid with unexpected exception: "+e.getMessage(), e);
         throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage(), e);
       }
-    }
-
-    if (downloadRequest.getFormat().equals(DownloadFormat.FASTA_ARCHIVE)
-        && downloadRequest instanceof PredicateDownloadRequest predicateDownloadRequest) {
-      Set<org.gbif.api.vocabulary.Extension> verbatimExtensions =
-          new HashSet<>(predicateDownloadRequest.getVerbatimExtensions());
-      verbatimExtensions.add(org.gbif.api.vocabulary.Extension.DNA_DERIVED_DATA);
-      predicateDownloadRequest.setVerbatimExtensions(verbatimExtensions);
     }
 
     try {
@@ -884,20 +863,72 @@ public class DownloadResource {
   }
 
   /**
-   * Search existingDownloads for a download with a format and predicate matching newDownload.
+   * Adjusts a FASTA download request: restricts the predicate to records with a sequence and
+   * includes the DNA derived data verbatim extension.
+   */
+  static void prepareFastaRequest(PredicateDownloadRequest request) {
+    Predicate existingPredicate = request.getPredicate();
+    if (!containsSequenceNotNullPredicate(existingPredicate)) {
+      // we add an extra filter to only include records with sequences
+      List<Predicate> predicates = new ArrayList<>();
+      predicates.add(
+          new IsNotNullPredicate<>(OccurrenceSearchParameter.NUCLEOTIDE_SEQUENCE_SEQUENCE));
+      if (existingPredicate != null) {
+        predicates.add(existingPredicate);
+      }
+      request.setPredicate(new ConjunctionPredicate(predicates));
+    }
+
+    Set<org.gbif.api.vocabulary.Extension> verbatimExtensions =
+        request.getVerbatimExtensions() == null
+            ? new HashSet<>()
+            : new HashSet<>(request.getVerbatimExtensions());
+    verbatimExtensions.add(org.gbif.api.vocabulary.Extension.DNA_DERIVED_DATA);
+    request.setVerbatimExtensions(verbatimExtensions);
+  }
+
+  /** Only these formats include extensions in the download; the others ignore them. */
+  private static boolean usesExtensions(DownloadFormat format) {
+    return format == DownloadFormat.DWCA || format == DownloadFormat.FASTA_ARCHIVE;
+  }
+
+  /** Compares two extension sets, treating null and empty as equivalent. */
+  private static boolean sameExtensions(
+      Set<org.gbif.api.vocabulary.Extension> a, Set<org.gbif.api.vocabulary.Extension> b) {
+    return Objects.equals(
+        a == null ? Collections.emptySet() : a, b == null ? Collections.emptySet() : b);
+  }
+
+  /**
+   * Search existingDownloads for a download with a format, type, predicate, extensions and
+   * checklist matching newDownload. A null checklist key is treated as defaultChecklistKey.
    *
    * @return The download key, if there's a match.
    */
-  private String matchExistingDownload(
-      PagingResponse<Download> existingDownloads, PredicateDownloadRequest newDownload) {
+  static String matchExistingDownload(
+      PagingResponse<Download> existingDownloads,
+      PredicateDownloadRequest newDownload,
+      UUID defaultChecklistKey) {
+    UUID newChecklistKey =
+        Objects.requireNonNullElse(newDownload.getChecklistKey(), defaultChecklistKey);
     for (Download existingDownload : existingDownloads.getResults()) {
       if (existingDownload.getRequest() instanceof PredicateDownloadRequest) {
         PredicateDownloadRequest existingPredicateDownload =
             (PredicateDownloadRequest) existingDownload.getRequest();
         if (newDownload.getFormat() == existingPredicateDownload.getFormat()
             && newDownload.getType() == existingPredicateDownload.getType()
+            && Objects.equals(newDownload.getPredicate(), existingPredicateDownload.getPredicate())
+            && (!usesExtensions(newDownload.getFormat())
+                || (sameExtensions(
+                        newDownload.getVerbatimExtensions(),
+                        existingPredicateDownload.getVerbatimExtensions())
+                    && sameExtensions(
+                        newDownload.getInterpretedExtensions(),
+                        existingPredicateDownload.getInterpretedExtensions())))
             && Objects.equals(
-                newDownload.getPredicate(), existingPredicateDownload.getPredicate())) {
+                newChecklistKey,
+                Objects.requireNonNullElse(
+                    existingPredicateDownload.getChecklistKey(), defaultChecklistKey))) {
           LOG.info(
               "Found existing {} download {} ({}) matching new download request.",
               existingPredicateDownload.getFormat(),
@@ -906,12 +937,16 @@ public class DownloadResource {
           return existingDownload.getKey();
         } else {
           LOG.info(
-              "Download {} didn't match with new download with creator {}, format {}, type {} and predicate {}",
+              "Download {} didn't match with new download with creator {}, format {}, type {},"
+                  + " predicate {}, verbatimExtensions {}, interpretedExtensions {} and checklistKey {}",
               existingDownload.getKey(),
               newDownload.getCreator(),
               newDownload.getFormat(),
               newDownload.getType(),
-              newDownload.getPredicate());
+              newDownload.getPredicate(),
+              newDownload.getVerbatimExtensions(),
+              newDownload.getInterpretedExtensions(),
+              newChecklistKey);
         }
       } else {
         LOG.warn("Unexpected download type {}", existingDownload.getClass());
@@ -919,12 +954,16 @@ public class DownloadResource {
     }
 
     LOG.info(
-        "{} downloads found but none of them matched for user {}, format {}, type {} and predicate {}",
+        "{} downloads found but none of them matched for user {}, format {}, type {}, predicate {},"
+            + " verbatimExtensions {}, interpretedExtensions {} and checklistKey {}",
         existingDownloads.getCount(),
         newDownload.getCreator(),
         newDownload.getFormat(),
         newDownload.getType(),
-        newDownload.getPredicate());
+        newDownload.getPredicate(),
+        newDownload.getVerbatimExtensions(),
+        newDownload.getInterpretedExtensions(),
+        newChecklistKey);
 
     return null;
   }
