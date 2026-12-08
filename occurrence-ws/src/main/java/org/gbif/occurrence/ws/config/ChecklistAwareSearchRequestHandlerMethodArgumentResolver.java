@@ -16,6 +16,7 @@ package org.gbif.occurrence.ws.config;
 import org.gbif.api.model.occurrence.search.OccurrenceSearchParameter;
 import org.gbif.api.model.occurrence.search.OccurrenceSearchRequest;
 import org.gbif.api.util.SearchTypeValidator;
+import org.gbif.api.vocabulary.Country;
 import org.gbif.occurrence.search.SearchParameterLimits;
 import org.gbif.rest.client.species.Metadata;
 import org.gbif.rest.client.species.NameUsageMatchingService;
@@ -177,11 +178,24 @@ public class ChecklistAwareSearchRequestHandlerMethodArgumentResolver
         SearchParameterLimits.validate(p, combined);
         for (String val : values) {
           // validate value for certain types
-          SearchTypeValidator.validate(p, val);
-          searchRequest.addParameter(p, val);
+          String value = normalizeSearchParameter(p, val);
+          SearchTypeValidator.validate(p, value);
+          searchRequest.addParameter(p, value);
         }
       }
     }
+  }
+
+  private static String normalizeSearchParameter(OccurrenceSearchParameter parameter, String value) {
+    if (!OccurrenceSearchParameter.COUNTRY.equals(parameter)) {
+      return value;
+    }
+    String code =
+        value != null && value.matches("[A-Za-z]{2}") ? value.toUpperCase(Locale.ROOT) : null;
+    if (code == null || Country.fromIsoCode(code) == null) {
+      throw new IllegalArgumentException("Parameter country must be a valid 2-letter country code");
+    }
+    return code;
   }
 
   private OccurrenceSearchParameter getOccurrenceSearchParameter(List<OccurrenceSearchParameter> checklistParameters, String param, OccurrenceSearchParameter p) {
