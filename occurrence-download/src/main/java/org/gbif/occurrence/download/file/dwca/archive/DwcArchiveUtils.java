@@ -46,6 +46,7 @@ import static org.gbif.occurrence.download.file.dwca.archive.DwcDownloadsConstan
 import static org.gbif.occurrence.download.file.dwca.archive.DwcDownloadsConstants.METADATA_FILENAME;
 import static org.gbif.occurrence.download.file.dwca.archive.DwcDownloadsConstants.MULTIMEDIA_FILENAME;
 import static org.gbif.occurrence.download.file.dwca.archive.DwcDownloadsConstants.OCCURRENCE_INTERPRETED_FILENAME;
+import static org.gbif.occurrence.download.file.dwca.archive.DwcDownloadsConstants.VERBATIM_EXTENSIONS_DIRECTORY;
 import static org.gbif.occurrence.download.file.dwca.archive.DwcDownloadsConstants.VERBATIM_FILENAME;
 
 /** Utility class for Darwin Core Archive handling during the download file creation. */
@@ -226,7 +227,7 @@ public class DwcArchiveUtils {
   private ArchiveFile createExtensionArchiveFile(Extension extension) {
     ExtensionTable extensionTable = new ExtensionTable(extension);
     return createArchiveFile(
-        "verbatim/" + extensionTable.getHiveTableName() + ".txt",
+        VERBATIM_EXTENSIONS_DIRECTORY + "/" + extensionTable.getHiveTableName() + ".txt",
         extensionTable.getTerm(),
         extensionTable.getInterpretedFieldsAsTerms());
   }
