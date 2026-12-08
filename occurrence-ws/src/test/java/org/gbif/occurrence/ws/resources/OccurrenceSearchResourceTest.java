@@ -21,15 +21,34 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.google.common.base.CaseFormat;
 
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.Parameters;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.test.util.AssertionErrors.assertTrue;
 
 public class OccurrenceSearchResourceTest {
+
+  @Test
+  public void facetMinCountMustBePositiveWhenSpecified() {
+    OccurrenceSearchRequest request = new OccurrenceSearchRequest();
+    OccurrenceSearchResource.validateFacetMinCount(request);
+    request.setFacetMinCount(1);
+    OccurrenceSearchResource.validateFacetMinCount(request);
+
+    for (int minCount : new int[] {0, -1}) {
+      request.setFacetMinCount(minCount);
+      ResponseStatusException error =
+          assertThrows(ResponseStatusException.class, () -> OccurrenceSearchResource.validateFacetMinCount(request));
+      assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
+    }
+  }
 
   @Test
   public void searchParametersDocumented() throws Exception {
