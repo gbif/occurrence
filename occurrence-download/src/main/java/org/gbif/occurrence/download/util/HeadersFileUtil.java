@@ -15,6 +15,7 @@ package org.gbif.occurrence.download.util;
 
 
 import org.gbif.dwc.terms.DwcTerm;
+import org.gbif.dwc.terms.GbifTerm;
 import org.gbif.dwc.terms.Term;
 import org.gbif.occurrence.download.hive.EventDownloadTerms;
 import org.gbif.occurrence.download.hive.ExtensionTable;
@@ -162,7 +163,17 @@ public class HeadersFileUtil {
   }
 
   public static String getExtensionInterpretedHeader(ExtensionTable extensionTable) {
-    return joinTabSkipNulls(extensionTable.getInterpretedFields()) + '\n';
+    List<String> headers = new ArrayList<>();
+    for (Term term : extensionTable.getInterpretedFieldsAsTerms()) {
+      if (term == GbifTerm.gbifID) {
+        headers.add(ExtensionTable.GBIFID_FIELD);
+      } else if (term == GbifTerm.datasetKey) {
+        headers.add(ExtensionTable.DATASET_KEY_FIELD);
+      } else {
+        headers.add(term.simpleName());
+      }
+    }
+    return joinTabSkipNulls(headers) + '\n';
   }
 
   public static void main(String[] args) throws IOException {
