@@ -199,7 +199,7 @@
     <gbif-predicates.version>2.2.8</gbif-predicates.version>
     <gbif-occurrence-cube-functions.version>1.0.2</gbif-occurrence-cube-functions.version>
     <gbif-vocabulary.version>2.0.15</gbif-vocabulary.version>
-    <gbif-hdfs-tables.version>1.3.13</gbif-hdfs-tables.version>
+    <gbif-hdfs-tables.version>1.3.14</gbif-hdfs-tables.version>
 
     <!-- Sonar -->
     <sonar.language>java</sonar.language>
