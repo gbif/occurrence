@@ -122,6 +122,9 @@ public enum OccurrenceEsField implements EsField {
   GADM_LEVEL_3_GID(new BaseEsField("gadm.level3Gid", GadmTerm.level3Gid)),
   GADM_LEVEL_3_NAME(new BaseEsField("gadm.level3Name", GadmTerm.level3Name)),
 
+  MARINE_REGION_ID(new BaseEsField("marineRegionID", GbifTerm.marineRegionID)),
+  KBA_SITE_ID(new BaseEsField("kbaSiteID", GbifTerm.kbaSiteID)),
+
   //Location GBIF specific
   HAS_GEOSPATIAL_ISSUES(new BaseEsField("hasGeospatialIssue", GbifTerm.hasGeospatialIssues)),
   HAS_COORDINATE(new BaseEsField("hasCoordinate", GbifTerm.hasCoordinate)),
@@ -391,6 +394,8 @@ public enum OccurrenceEsField implements EsField {
       .put(OccurrenceSearchParameter.GADM_LEVEL_1_GID, GADM_LEVEL_1_GID)
       .put(OccurrenceSearchParameter.GADM_LEVEL_2_GID, GADM_LEVEL_2_GID)
       .put(OccurrenceSearchParameter.GADM_LEVEL_3_GID, GADM_LEVEL_3_GID)
+      .put(OccurrenceSearchParameter.MARINE_REGION_ID, MARINE_REGION_ID)
+      .put(OccurrenceSearchParameter.KBA_SITE_ID, KBA_SITE_ID)
       .put(OccurrenceSearchParameter.STATE_PROVINCE, STATE_PROVINCE)
       .put(OccurrenceSearchParameter.WATER_BODY, WATER_BODY)
       .put(OccurrenceSearchParameter.LICENSE, LICENSE)

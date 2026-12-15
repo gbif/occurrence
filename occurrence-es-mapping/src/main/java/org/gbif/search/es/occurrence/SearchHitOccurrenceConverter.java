@@ -361,6 +361,8 @@ public class SearchHitOccurrenceConverter extends SearchHitConverter<Occurrence>
     getDoubleValue(hit, occurrenceEsFieldMapper.getEsField(GbifTerm.distanceFromCentroidInMeters)).ifPresent(occ::setDistanceFromCentroidInMeters);
     getListValueAsString(hit, occurrenceEsFieldMapper.getEsField(DwcTerm.higherGeography).getValueFieldName()).ifPresent(occ::setHigherGeography);
     getListValueAsString(hit, occurrenceEsFieldMapper.getEsField(DwcTerm.georeferencedBy).getValueFieldName()).ifPresent(occ::setGeoreferencedBy);
+    getListValue(hit, occurrenceEsFieldMapper.getEsField(GbifTerm.marineRegionID)).ifPresent(occ::setMarineRegionID);
+    getListValue(hit, occurrenceEsFieldMapper.getEsField(GbifTerm.kbaSiteID)).ifPresent(occ::setKbaSiteID);
 
     Gadm g = new Gadm();
     getStringValue(hit, occurrenceEsFieldMapper.getEsField(GadmTerm.level0Gid)).ifPresent(gid -> {

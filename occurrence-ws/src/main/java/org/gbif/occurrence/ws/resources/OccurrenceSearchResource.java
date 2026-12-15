@@ -671,6 +671,29 @@ public class OccurrenceSearchResource {
             in = ParameterIn.QUERY,
             example = "AFG.1.1.1_1"),
         @Parameter(
+            name = "marineRegionId",
+            description =
+                "A Marine Regions identifier (MRGID) of an Exclusive Economic Zone (EEZ), International Hydrographic "
+                    + "Organization (IHO) sea area or Large Marine Ecosystem (LME), for example 5668. "
+                    + "See https://www.marineregions.org/.\n\n"
+                    + API_PARAMETER_MAY_BE_REPEATED,
+            array =
+                @ArraySchema(uniqueItems = true, schema = @Schema(implementation = String.class)),
+            explode = Explode.TRUE,
+            in = ParameterIn.QUERY,
+            example = "5668"),
+        @Parameter(
+            name = "kbaSiteId",
+            description =
+                "A Key Biodiversity Area (KBA) site identifier, for example 6385. "
+                    + "See https://www.keybiodiversityareas.org/.\n\n"
+                    + API_PARAMETER_MAY_BE_REPEATED,
+            array =
+                @ArraySchema(uniqueItems = true, schema = @Schema(implementation = String.class)),
+            explode = Explode.TRUE,
+            in = ParameterIn.QUERY,
+            example = "6385"),
+        @Parameter(
             name = "gbifId",
             description = "The unique GBIF key for a single occurrence.",
             schema = @Schema(implementation = Long.class),
