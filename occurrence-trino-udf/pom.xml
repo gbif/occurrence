@@ -268,7 +268,7 @@
     </dependency>
 
     <dependency>
-      <groupId>org.gbif-kvs</groupId>
+      <groupId>org.gbif.kvs</groupId>
       <artifactId>kvs-gbif</artifactId>
       <version>${gbif-kvs.version}</version>
     </dependency>
