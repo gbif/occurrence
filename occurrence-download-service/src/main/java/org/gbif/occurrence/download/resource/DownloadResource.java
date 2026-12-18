@@ -13,12 +13,52 @@
  */
 package org.gbif.occurrence.download.resource;
 
+import static java.lang.annotation.ElementType.*;
+import static org.gbif.api.model.occurrence.Download.Status.*;
+import static org.gbif.api.vocabulary.UserRole.REGISTRY_ADMIN;
+import static org.gbif.occurrence.download.service.DownloadSecurityUtil.*;
+import static org.gbif.ws.security.UserRoles.ADMIN_ROLE;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.google.common.base.Preconditions;
+import com.google.common.base.Splitter;
+import com.google.common.base.Strings;
+import com.google.common.collect.Sets;
+import io.swagger.v3.oas.annotations.Hidden;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.Parameters;
+import io.swagger.v3.oas.annotations.enums.ParameterIn;
+import io.swagger.v3.oas.annotations.extensions.Extension;
+import io.swagger.v3.oas.annotations.extensions.ExtensionProperty;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import java.io.File;
+import java.lang.annotation.Inherited;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
+import java.net.URI;
+import java.security.Principal;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.*;
+import java.util.stream.Collectors;
+import org.apache.commons.lang3.StringUtils;
 import org.gbif.api.exception.QueryBuildingException;
 import org.gbif.api.exception.ServiceUnavailableException;
 import org.gbif.api.model.common.paging.PagingRequest;
 import org.gbif.api.model.common.paging.PagingResponse;
 import org.gbif.api.model.occurrence.*;
 import org.gbif.api.model.occurrence.search.OccurrenceSearchParameter;
+import org.gbif.api.model.predicate.CompoundPredicate;
 import org.gbif.api.model.predicate.ConjunctionPredicate;
 import org.gbif.api.model.predicate.IsNotNullPredicate;
 import org.gbif.api.model.predicate.Predicate;
@@ -34,22 +74,6 @@ import org.gbif.occurrence.download.service.CallbackService;
 import org.gbif.occurrence.download.service.PredicateFactory;
 import org.gbif.occurrence.download.util.SqlValidation;
 import org.gbif.occurrence.query.sql.HiveSqlQuery;
-
-import java.io.File;
-import java.io.PrintWriter;
-import java.io.StringWriter;
-import java.lang.annotation.Inherited;
-import java.lang.annotation.Retention;
-import java.lang.annotation.RetentionPolicy;
-import java.lang.annotation.Target;
-import java.net.URI;
-import java.security.Principal;
-import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
-import java.util.*;
-import java.util.stream.Collectors;
-
-import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -63,34 +87,6 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
-
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.google.common.base.Preconditions;
-import com.google.common.base.Splitter;
-import com.google.common.base.Strings;
-import com.google.common.collect.Sets;
-
-import io.swagger.v3.oas.annotations.Hidden;
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.Parameter;
-import io.swagger.v3.oas.annotations.Parameters;
-import io.swagger.v3.oas.annotations.enums.ParameterIn;
-import io.swagger.v3.oas.annotations.extensions.Extension;
-import io.swagger.v3.oas.annotations.extensions.ExtensionProperty;
-import io.swagger.v3.oas.annotations.media.Content;
-import io.swagger.v3.oas.annotations.media.Schema;
-import io.swagger.v3.oas.annotations.responses.ApiResponse;
-import io.swagger.v3.oas.annotations.responses.ApiResponses;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotNull;
-
-import static java.lang.annotation.ElementType.*;
-import static org.gbif.api.model.occurrence.Download.Status.*;
-import static org.gbif.api.vocabulary.UserRole.REGISTRY_ADMIN;
-import static org.gbif.occurrence.download.service.DownloadSecurityUtil.*;
 
 @Validated
 public class DownloadResource {
@@ -121,13 +117,16 @@ public class DownloadResource {
 
   private final DownloadType downloadType;
 
-  private final Boolean downloadsDisabled;
-
   protected final String defaultChecklistKey;
 
   protected final String denormalisedTaxonomy;
 
   protected final Map<String, String> checklistNestedStructMap;
+
+  // Parsed once, to compare with the checklist keys of requests
+  private final UUID defaultChecklistUuid;
+
+  private final UUID denormalisedTaxonomyUuid;
 
   @Autowired
   public DownloadResource(
@@ -136,7 +135,6 @@ public class DownloadResource {
       CallbackService callbackService,
       OccurrenceDownloadService occurrenceDownloadService,
       DownloadType downloadType,
-      @Value("${occurrence.download.disabled:false}") Boolean downloadsDisabled,
       @Value("${defaultChecklistKey}") String defaultChecklistKey,
       @Value("${denormalisedTaxonomy: 7ddf754f-d193-4cc9-b351-99906754a03b}") String denormalisedTaxonomy,
       @Value("${checklist.nested.struct.config:{}}") String checklistNestedStructMapJson) {
@@ -145,9 +143,10 @@ public class DownloadResource {
     this.callbackService = callbackService;
     this.occurrenceDownloadService = occurrenceDownloadService;
     this.downloadType = downloadType;
-    this.downloadsDisabled = downloadsDisabled;
     this.defaultChecklistKey = defaultChecklistKey;
     this.denormalisedTaxonomy = denormalisedTaxonomy;
+    this.defaultChecklistUuid = UUID.fromString(StringUtils.trim(defaultChecklistKey));
+    this.denormalisedTaxonomyUuid = UUID.fromString(StringUtils.trim(denormalisedTaxonomy));
     try {
       ObjectMapper objectMapper = new ObjectMapper();
       this.checklistNestedStructMap =
@@ -276,11 +275,21 @@ public class DownloadResource {
         .body(location);
   }
 
+  /** Status updates from the Airflow download DAGs. */
   @Hidden
-  @GetMapping("callback")
+  @RequestMapping(
+      value = "callback",
+      method = {RequestMethod.GET, RequestMethod.POST})
+  @Secured(ADMIN_ROLE)
   public ResponseEntity<Object> airflowCallback(
       @RequestParam("job_id") String jobId, @RequestParam("status") String status) {
-    LOG.debug("Received callback from Airflow for Job [{}] with status [{}]", jobId, status);
+    LOG.debug(
+        "Received callback from Airflow for Job [{}] with status [{}]",
+        forLog(jobId),
+        forLog(status));
+    if (jobId.indexOf('\r') >= 0 || jobId.indexOf('\n') >= 0) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid job_id");
+    }
     callbackService.processCallback(jobId, status);
     return ResponseEntity.ok().build();
   }
@@ -357,11 +366,6 @@ public class DownloadResource {
       @Parameter(hidden = true) @RequestParam(name = "source", required = false) String source,
       @Autowired Principal principal,
       @RequestHeader(value = "User-Agent") String userAgent) {
-    if (Boolean.TRUE.equals(downloadsDisabled)) {
-      return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-          .body("Service disabled for maintenance reasons");
-    }
-
     try {
       request.setType(downloadType);
       Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
@@ -406,26 +410,13 @@ public class DownloadResource {
     LOG.info("New download request: [{}]", downloadRequest);
     // User matches (or admin user)
     assertLoginMatches(downloadRequest, authentication, userAuthenticated);
+    assertValidChecklistKey(downloadRequest.getChecklistKey());
 
+    // Must run before matching existing downloads, since persisted FASTA requests already have
+    // these adjustments applied.
     if (downloadRequest.getFormat() == DownloadFormat.FASTA_ARCHIVE
         && downloadRequest instanceof PredicateDownloadRequest predicateDownloadRequest) {
-
-      Predicate existingPredicate = predicateDownloadRequest.getPredicate();
-      if (!containsSequenceNotNullPredicate(existingPredicate)) {
-        // we add an extra filter to only include records with sequences
-        IsNotNullPredicate<OccurrenceSearchParameter> notNullSequencePredicate =
-            new IsNotNullPredicate<>(OccurrenceSearchParameter.NUCLEOTIDE_SEQUENCE_SEQUENCE);
-
-        List<Predicate> predicates = new ArrayList<>();
-        predicates.add(notNullSequencePredicate);
-
-        if (existingPredicate != null) {
-          predicates.add(existingPredicate);
-        }
-
-        ConjunctionPredicate predicateWithFastaFilter = new ConjunctionPredicate(predicates);
-        predicateDownloadRequest.setPredicate(predicateWithFastaFilter);
-      }
+      prepareFastaRequest(predicateDownloadRequest);
     }
 
     if (!checkUserInRole(authentication, REGISTRY_ADMIN)
@@ -441,7 +432,7 @@ public class DownloadResource {
                 LocalDateTime.now().minus(35, ChronoUnit.DAYS),
                 false);
         String existingMonthlyDownload =
-            matchExistingDownload(monthlyDownloads, predicateDownloadRequest);
+            matchExistingDownload(monthlyDownloads, predicateDownloadRequest, defaultChecklistUuid);
         if (existingMonthlyDownload != null) {
           return existingMonthlyDownload;
         }
@@ -455,7 +446,8 @@ public class DownloadResource {
               EnumSet.of(PREPARING, RUNNING, SUCCEEDED, SUSPENDED),
               LocalDateTime.now().minus(48, ChronoUnit.HOURS),
               false);
-      String existingUserDownload = matchExistingDownload(userDownloads, predicateDownloadRequest);
+      String existingUserDownload = matchExistingDownload(
+              userDownloads, predicateDownloadRequest, defaultChecklistUuid);
       if (existingUserDownload != null) {
         return existingUserDownload;
       }
@@ -477,14 +469,6 @@ public class DownloadResource {
         LOG.error("SQL is invalid with unexpected exception: "+e.getMessage(), e);
         throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage(), e);
       }
-    }
-
-    if (downloadRequest.getFormat().equals(DownloadFormat.FASTA_ARCHIVE)
-        && downloadRequest instanceof PredicateDownloadRequest predicateDownloadRequest) {
-      Set<org.gbif.api.vocabulary.Extension> verbatimExtensions =
-          new HashSet<>(predicateDownloadRequest.getVerbatimExtensions());
-      verbatimExtensions.add(org.gbif.api.vocabulary.Extension.DNA_DERIVED_DATA);
-      predicateDownloadRequest.setVerbatimExtensions(verbatimExtensions);
     }
 
     try {
@@ -556,10 +540,6 @@ public class DownloadResource {
         Map<String, Object> body = new HashMap<>();
         body.put("status", "INVALID");
         body.put("reason", e.getMessage());
-        StringWriter sw = new StringWriter();
-        PrintWriter pw = new PrintWriter(sw);
-        e.printStackTrace(pw);
-        body.put("trace", sw.toString());
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
       }
     } else {
@@ -736,6 +716,7 @@ public class DownloadResource {
     produces = {MediaType.APPLICATION_JSON_VALUE},
     consumes = {MediaType.APPLICATION_JSON_VALUE})
   public ResponseEntity<Object> downloadSqlPost(@NotNull @Valid @RequestBody PredicateDownloadRequest downloadRequest) {
+    assertValidChecklistKey(downloadRequest.getChecklistKey());
     try {
       // SELECT column list is the same as a SIMPLE_CSV download by default, or a DWCA download if specified.
       StringBuilder generatedSql = new StringBuilder("SELECT ");
@@ -803,10 +784,6 @@ public class DownloadResource {
       Map<String, Object> body = new HashMap<>();
       body.put("status", "INVALID");
       body.put("reason", e.getMessage());
-      StringWriter sw = new StringWriter();
-      PrintWriter pw = new PrintWriter(sw);
-      e.printStackTrace(pw);
-      body.put("trace", sw.toString());
       return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(body);
     }
   }
@@ -864,20 +841,94 @@ public class DownloadResource {
   }
 
   /**
-   * Search existingDownloads for a download with a format and predicate matching newDownload.
+   * Checks the checklist key is one downloads support: the denormalised taxonomy, the default or one
+   * of the configured nested checklists.
+   */
+  private void assertValidChecklistKey(UUID uuid) {
+    if (uuid == null) {
+      return;
+    }
+    if (uuid.equals(denormalisedTaxonomyUuid)
+        || uuid.equals(defaultChecklistUuid)
+        || checklistNestedStructMap.containsKey(uuid.toString())) {
+      return;
+    }
+    throw new ResponseStatusException(
+        HttpStatus.BAD_REQUEST, "checklistKey is not supported for downloads");
+  }
+
+  /** Removes line breaks from user-supplied values so they can't forge log lines. */
+  private static String forLog(String value) {
+    return value == null ? null : value.replaceAll("[\\r\\n]", "_");
+  }
+
+  /**
+   * Adjusts a FASTA download request: restricts the predicate to records with a sequence and
+   * includes the DNA derived data verbatim extension.
+   */
+  static void prepareFastaRequest(PredicateDownloadRequest request) {
+    Predicate existingPredicate = request.getPredicate();
+    if (!containsSequenceNotNullPredicate(existingPredicate)) {
+      // we add an extra filter to only include records with sequences
+      List<Predicate> predicates = new ArrayList<>();
+      predicates.add(
+          new IsNotNullPredicate<>(OccurrenceSearchParameter.NUCLEOTIDE_SEQUENCE_SEQUENCE));
+      if (existingPredicate != null) {
+        predicates.add(existingPredicate);
+      }
+      request.setPredicate(new ConjunctionPredicate(predicates));
+    }
+
+    Set<org.gbif.api.vocabulary.Extension> verbatimExtensions =
+        request.getVerbatimExtensions() == null
+            ? new HashSet<>()
+            : new HashSet<>(request.getVerbatimExtensions());
+    verbatimExtensions.add(org.gbif.api.vocabulary.Extension.DNA_DERIVED_DATA);
+    request.setVerbatimExtensions(verbatimExtensions);
+  }
+
+  /** Only these formats include extensions in the download; the others ignore them. */
+  private static boolean usesExtensions(DownloadFormat format) {
+    return format == DownloadFormat.DWCA || format == DownloadFormat.FASTA_ARCHIVE;
+  }
+
+  /** Compares two extension sets, treating null and empty as equivalent. */
+  private static boolean sameExtensions(
+      Set<org.gbif.api.vocabulary.Extension> a, Set<org.gbif.api.vocabulary.Extension> b) {
+    return Objects.equals(
+        a == null ? Collections.emptySet() : a, b == null ? Collections.emptySet() : b);
+  }
+
+  /**
+   * Search existingDownloads for a download with a format, type, predicate, extensions and
+   * checklist matching newDownload. A null checklist key is treated as defaultChecklistKey.
    *
    * @return The download key, if there's a match.
    */
-  private String matchExistingDownload(
-      PagingResponse<Download> existingDownloads, PredicateDownloadRequest newDownload) {
+  static String matchExistingDownload(
+      PagingResponse<Download> existingDownloads,
+      PredicateDownloadRequest newDownload,
+      UUID defaultChecklistKey) {
+    UUID newChecklistKey =
+        Objects.requireNonNullElse(newDownload.getChecklistKey(), defaultChecklistKey);
     for (Download existingDownload : existingDownloads.getResults()) {
       if (existingDownload.getRequest() instanceof PredicateDownloadRequest) {
         PredicateDownloadRequest existingPredicateDownload =
             (PredicateDownloadRequest) existingDownload.getRequest();
         if (newDownload.getFormat() == existingPredicateDownload.getFormat()
             && newDownload.getType() == existingPredicateDownload.getType()
+            && Objects.equals(newDownload.getPredicate(), existingPredicateDownload.getPredicate())
+            && (!usesExtensions(newDownload.getFormat())
+                || (sameExtensions(
+                        newDownload.getVerbatimExtensions(),
+                        existingPredicateDownload.getVerbatimExtensions())
+                    && sameExtensions(
+                        newDownload.getInterpretedExtensions(),
+                        existingPredicateDownload.getInterpretedExtensions())))
             && Objects.equals(
-                newDownload.getPredicate(), existingPredicateDownload.getPredicate())) {
+                newChecklistKey,
+                Objects.requireNonNullElse(
+                    existingPredicateDownload.getChecklistKey(), defaultChecklistKey))) {
           LOG.info(
               "Found existing {} download {} ({}) matching new download request.",
               existingPredicateDownload.getFormat(),
@@ -886,12 +937,16 @@ public class DownloadResource {
           return existingDownload.getKey();
         } else {
           LOG.info(
-              "Download {} didn't match with new download with creator {}, format {}, type {} and predicate {}",
+              "Download {} didn't match with new download with creator {}, format {}, type {},"
+                  + " predicate {}, verbatimExtensions {}, interpretedExtensions {} and checklistKey {}",
               existingDownload.getKey(),
               newDownload.getCreator(),
               newDownload.getFormat(),
               newDownload.getType(),
-              newDownload.getPredicate());
+              newDownload.getPredicate(),
+              newDownload.getVerbatimExtensions(),
+              newDownload.getInterpretedExtensions(),
+              newChecklistKey);
         }
       } else {
         LOG.warn("Unexpected download type {}", existingDownload.getClass());
@@ -899,12 +954,16 @@ public class DownloadResource {
     }
 
     LOG.info(
-        "{} downloads found but none of them matched for user {}, format {}, type {} and predicate {}",
+        "{} downloads found but none of them matched for user {}, format {}, type {}, predicate {},"
+            + " verbatimExtensions {}, interpretedExtensions {} and checklistKey {}",
         existingDownloads.getCount(),
         newDownload.getCreator(),
         newDownload.getFormat(),
         newDownload.getType(),
-        newDownload.getPredicate());
+        newDownload.getPredicate(),
+        newDownload.getVerbatimExtensions(),
+        newDownload.getInterpretedExtensions(),
+        newChecklistKey);
 
     return null;
   }
@@ -916,7 +975,7 @@ public class DownloadResource {
 
   private String parseSource(String source, String userAgent) {
     if (source != null && !source.isEmpty()) {
-      LOG.info("Source: {}", source);
+      LOG.info("Source: {}", forLog(source));
       return source;
     }
 
@@ -924,16 +983,16 @@ public class DownloadResource {
       LOG.info("No user agent received for source");
       return null;
     } else if (userAgent.toLowerCase().contains("rgbif")) {
-      LOG.info("Using rgbif as source from user agent {}", userAgent);
+      LOG.info("Using rgbif as source from user agent {}", forLog(userAgent));
       return "rgbif";
     } else if (userAgent.toLowerCase().contains("pygbif")) {
-      LOG.info("Using pygbif as source from user agent {}", userAgent);
+      LOG.info("Using pygbif as source from user agent {}", forLog(userAgent));
       return "pygbif";
     } else if (userAgent.toLowerCase().contains("python")) {
-      LOG.info("Using python as source from user agent {}", userAgent);
+      LOG.info("Using python as source from user agent {}", forLog(userAgent));
       return "python";
     } else {
-      LOG.info("Using user agent as source: {}", userAgent);
+      LOG.info("Using user agent as source: {}", forLog(userAgent));
       return userAgent;
     }
   }

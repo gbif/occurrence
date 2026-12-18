@@ -85,8 +85,27 @@ public class SearchHitOccurrenceConverter extends SearchHitConverter<Occurrence>
     this.excludeInterpretedFromVerbatim = excludeInterpretedFromVerbatim;
   }
 
+  /** Interpreted and verbatim views of the same hit */
+  public record OccurrenceViews(Occurrence interpreted, VerbatimOccurrence verbatim) {}
+
+  /**
+   * Converts a hit into both views, as {@link #apply(Hit)} and {@link #toVerbatimOccurrence(Hit)}
+   * would, parsing the verbatim extensions only once: both views share the same extensions map,
+   * so neither must be modified when the other is still in use.
+   */
+  public OccurrenceViews toViews(Hit<Map<String, Object>> hit) {
+    SharedExtensions extensions = new SharedExtensions();
+    return new OccurrenceViews(apply(hit, extensions), toVerbatimOccurrence(hit, extensions));
+  }
+
   @Override
   public Occurrence apply(Hit<Map<String, Object>> hit) {
+    return apply(hit, this::parseExtensionsMap);
+  }
+
+  private Occurrence apply(
+    Hit<Map<String, Object>> hit,
+    Function<Map<String, Object>, Map<String, List<Map<Term, String>>>> extensionsParser) {
     // create occurrence
     Occurrence occ = new Occurrence();
 
@@ -122,7 +141,7 @@ public class SearchHitOccurrenceConverter extends SearchHitConverter<Occurrence>
     // add verbatim fields
     getMapValue(hit, occurrenceEsFieldMapper.getEsField(UnknownTerm.build("verbatim")).getValueFieldName()).ifPresent(verbatimData -> {
       if (verbatimData.containsKey("extensions" )) {
-        occ.setExtensions(parseExtensionsMap((Map<String, Object>)verbatimData.get("extensions")));
+        occ.setExtensions(extensionsParser.apply((Map<String, Object>)verbatimData.get("extensions")));
       }
     });
 
@@ -150,6 +169,12 @@ public class SearchHitOccurrenceConverter extends SearchHitConverter<Occurrence>
    * Transforms a SearchHit into a suitable Verbatim map of terms.
    */
   public VerbatimOccurrence toVerbatimOccurrence(Hit<Map<String, Object>> hit) {
+    return toVerbatimOccurrence(hit, this::parseExtensionsMap);
+  }
+
+  private VerbatimOccurrence toVerbatimOccurrence(
+    Hit<Map<String, Object>> hit,
+    Function<Map<String, Object>, Map<String, List<Map<Term, String>>>> extensionsParser) {
     VerbatimOccurrence vOcc = new VerbatimOccurrence();
     getValue(hit, occurrenceEsFieldMapper.getEsField(GbifTerm.publishingCountry), v -> Country.fromIsoCode(v.toUpperCase()))
       .ifPresent(vOcc::setPublishingCountry);
@@ -180,11 +205,31 @@ public class SearchHitOccurrenceConverter extends SearchHitConverter<Occurrence>
     getMapValue(hit, occurrenceEsFieldMapper.getEsField(EsField.VERBATIM).getValueFieldName()).ifPresent(verbatimData -> {
       vOcc.getVerbatimFields().putAll(parseVerbatimTermMap((Map<String, Object>)(verbatimData).get("core")));
       if (verbatimData.containsKey("extensions" )) {
-        vOcc.setExtensions(parseExtensionsMap((Map<String, Object>)verbatimData.get("extensions")));
+        vOcc.setExtensions(extensionsParser.apply((Map<String, Object>)verbatimData.get("extensions")));
       }
     });
 
     return vOcc;
+  }
+
+  /**
+   * Parses the extensions of one hit once: called again with the same raw extensions map, it
+   * returns the map it parsed the first time.
+   */
+  private final class SharedExtensions
+    implements Function<Map<String, Object>, Map<String, List<Map<Term, String>>>> {
+
+    private Map<String, Object> raw;
+    private Map<String, List<Map<Term, String>>> parsed;
+
+    @Override
+    public Map<String, List<Map<Term, String>>> apply(Map<String, Object> extensions) {
+      if (parsed == null || extensions != raw) {
+        raw = extensions;
+        parsed = parseExtensionsMap(extensions);
+      }
+      return parsed;
+    }
   }
 
   private Map<String, List<Map<Term, String>>> parseExtensionsMap(Map<String, Object> extensions) {
@@ -361,6 +406,8 @@ public class SearchHitOccurrenceConverter extends SearchHitConverter<Occurrence>
     getDoubleValue(hit, occurrenceEsFieldMapper.getEsField(GbifTerm.distanceFromCentroidInMeters)).ifPresent(occ::setDistanceFromCentroidInMeters);
     getListValueAsString(hit, occurrenceEsFieldMapper.getEsField(DwcTerm.higherGeography).getValueFieldName()).ifPresent(occ::setHigherGeography);
     getListValueAsString(hit, occurrenceEsFieldMapper.getEsField(DwcTerm.georeferencedBy).getValueFieldName()).ifPresent(occ::setGeoreferencedBy);
+    getListValue(hit, occurrenceEsFieldMapper.getEsField(GbifTerm.marineRegionID)).ifPresent(occ::setMarineRegionID);
+    getListValue(hit, occurrenceEsFieldMapper.getEsField(GbifTerm.kbaSiteID)).ifPresent(occ::setKbaSiteID);
 
     Gadm g = new Gadm();
     getStringValue(hit, occurrenceEsFieldMapper.getEsField(GadmTerm.level0Gid)).ifPresent(gid -> {

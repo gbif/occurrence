@@ -20,6 +20,7 @@ import org.gbif.occurrence.search.es.EsPredicateUtil;
 import org.gbif.search.es.occurrence.OccurrenceEsFieldMapper;
 
 import java.io.Closeable;
+import java.util.UUID;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -69,7 +70,7 @@ public class DownloadEsClient implements Closeable {
                   c.index(esIndex)
                       .query(
                           EsPredicateUtil.searchQuery(
-                              predicate, esFieldMapper, defaultChecklistKey)));
+                              predicate, esFieldMapper, UUID.fromString(defaultChecklistKey))));
       log.info("Download record count {}", response.count());
       return response.count();
     } catch (Exception ex) {

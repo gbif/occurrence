@@ -53,6 +53,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
 import org.apache.hadoop.hbase.client.Connection;
 import org.slf4j.Logger;
@@ -118,7 +119,7 @@ public class EventSearchEs
       @Value("${occurrence.search.max.limit}") int maxLimit,
       @Value("${occurrence.search.es.index}") String esIndex,
       ConceptClient conceptClient,
-      @Value("${defaultChecklistKey}") String defaultChecklistKey,
+      @Value("${defaultChecklistKey}") UUID defaultChecklistKey,
       @Value("${occurrence.search.es.defaultShardSize:100}") int defaultShardSize,
       @Qualifier("occurrenceWsSearchClient") OccurrenceSearchService occurrenceSearchService,
       @Value("${occurrence.search.records.table:}") String recordsTable,
@@ -454,6 +455,7 @@ public class EventSearchEs
     if (request.getParameters().containsKey(EventSearchParameter.SCIENTIFIC_NAME)) {
       hasValidReplaces = false;
       Collection<String> values = request.getParameters().get(EventSearchParameter.SCIENTIFIC_NAME);
+      List<String> replacedValues = new ArrayList<>();
       for (String value : values) {
         NameUsageMatchResponse nameUsageMatch =
             nameUsageMatchingService.match(
@@ -465,10 +467,11 @@ public class EventSearchEs
         if (nameUsageMatch.getDiagnostics().getMatchType()
             == NameUsageMatchResponse.MatchType.EXACT) {
           hasValidReplaces = true;
-          values.remove(value);
+          replacedValues.add(value);
           request.addParameter(EventSearchParameter.TAXON_KEY, nameUsageMatch.getUsage().getKey());
         }
       }
+      values.removeAll(replacedValues);
     }
     return hasValidReplaces;
   }

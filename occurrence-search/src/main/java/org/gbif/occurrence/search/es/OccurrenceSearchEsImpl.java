@@ -93,7 +93,7 @@ public class OccurrenceSearchEsImpl implements OccurrenceSearchService, Occurren
   private final OccurrenceEsSearchRequestBuilder esSearchRequestBuilder;
   private final OccurrenceEsResponseParser esResponseParser;
   private final SearchHitOccurrenceConverter searchHitOccurrenceConverter;
-  private final String defaultChecklistKey;
+  private final UUID defaultChecklistKey;
   /** Reader of the HBase records table only, null when the records are read from the _source. */
   @Nullable private final RecordsReader<Occurrence> recordsReader;
   /** Reader of search pages, with the _source fallback for the records missing from the table. */
@@ -111,7 +111,7 @@ public class OccurrenceSearchEsImpl implements OccurrenceSearchService, Occurren
     @Value("${occurrence.search.es.index}") String esIndex,
     OccurrenceEsFieldMapper esFieldMapper,
     ConceptClient conceptClient,
-    @Value("${defaultChecklistKey}") String defaultChecklistKey,
+    @Value("${defaultChecklistKey}") UUID defaultChecklistKey,
     @Value("${occurrence.search.es.defaultShardSize:100}") int defaultShardSize,
     @Value("${occurrence.search.records.table:}") String recordsTable,
     @Value("${occurrence.search.es.sourceEnabled:true}") boolean sourceEnabled,
@@ -505,7 +505,7 @@ public class OccurrenceSearchEsImpl implements OccurrenceSearchService, Occurren
 
       Collection<String> scientificNames = request.getParameters().get(OccurrenceSearchParameter.SCIENTIFIC_NAME);
       Collection<String> checklistKeys = request.getParameters().get(OccurrenceSearchParameter.CHECKLIST_KEY);
-      String checklistKey = defaultChecklistKey;
+      String checklistKey = defaultChecklistKey.toString();
       if (checklistKeys != null && !checklistKeys.isEmpty()) {
         checklistKey = checklistKeys.iterator().next();
       }
