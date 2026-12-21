@@ -26,5 +26,16 @@ do
   sleep 1m
 done
 
+for i in \
+  event-monthly-everything-dwc.json
+do
+  waitDl 3
+  echo "Starting event download '$i'"
+  curl -Ssi --user $GBIF_AUTH -H "Content-Type: application/json" -X POST -d @$i 'https://api.gbif.org/v1/experimental/event/download/request'
+  echo
+  echo
+  sleep 1m
+done
+
 echo
 echo "Monthly downloads completed."

@@ -1,0 +1,18 @@
+{
+  "creator": "download.gbif.org",
+  "format": "DWCA",
+  "checklistKey": "7ddf754f-d193-4cc9-b351-99906754a03b",
+  "sendNotification": true,
+  "verbatimExtensions": [
+    "http://rs.tdwg.org/dwc/terms/Occurrence",
+    "http://rs.tdwg.org/eco/terms/Event",
+    "http://rs.iobis.org/obis/terms/ExtendedMeasurementOrFact",
+    "http://rs.tdwg.org/dwc/terms/MeasurementOrFact",
+    "http://rs.gbif.org/terms/1.0/Multimedia",
+    "http://rs.gbif.org/terms/1.0/Reference",
+    "http://rs.gbif.org/terms/1.0/Identifier",
+    "http://rs.gbif.org/terms/1.0/DNADerivedData",
+    "http://data.ggbn.org/schemas/ggbn/terms/Permit",
+    "http://data.ggbn.org/schemas/ggbn/terms/Preparation"
+  ]
+}
