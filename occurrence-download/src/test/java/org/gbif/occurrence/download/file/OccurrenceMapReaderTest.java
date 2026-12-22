@@ -17,15 +17,21 @@ import org.gbif.api.model.Constants;
 import org.gbif.api.model.common.Classification;
 import org.gbif.api.model.common.MediaObject;
 import org.gbif.api.model.occurrence.Occurrence;
+import org.gbif.api.v2.RankedName;
+import org.gbif.api.v2.Usage;
 import org.gbif.api.vocabulary.BasisOfRecord;
 import org.gbif.api.vocabulary.Continent;
 import org.gbif.api.vocabulary.Country;
 import org.gbif.api.vocabulary.License;
 import org.gbif.api.vocabulary.MediaType;
 import org.gbif.api.vocabulary.OccurrenceIssue;
+import org.gbif.api.vocabulary.Rank;
+import org.gbif.api.vocabulary.TaxonomicStatus;
 import org.gbif.dwc.terms.DcTerm;
 import org.gbif.dwc.terms.DwcTerm;
 import org.gbif.dwc.terms.GbifTerm;
+import org.gbif.dwc.terms.IucnTerm;
+import org.gbif.dwc.terms.Term;
 import org.gbif.dwc.terms.UnknownTerm;
 
 import java.net.URI;
@@ -39,12 +45,15 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Test cases for the class {@link OccurrenceMapReader}.
  */
 public class OccurrenceMapReaderTest {
+
+  private static final String COL_CHECKLIST_KEY = "7ddf754f-d193-4cc9-b351-99906754a03b";
 
   /**
    * Occurrence map test, uses a combination of different set of data types a and terms to check most of the cases.
@@ -170,5 +179,83 @@ public class OccurrenceMapReaderTest {
 
     assertEquals(datasetKey.toString(), occurrenceMap.get(GbifTerm.datasetKey.simpleName()));
     assertEquals(Continent.AFRICA.name(), occurrenceMap.get(DwcTerm.continent.simpleName()));
+  }
+
+  /**
+   * All taxonomic values must come from the requested checklist, even though the taxonomic fields directly on the
+   * occurrence are from the GBIF Backbone.
+   */
+  @Test
+  public void taxonomyFromRequestedChecklistOnlyTest() {
+    Occurrence occurrence = backboneOccurrence();
+    occurrence.setClassifications(Map.of(COL_CHECKLIST_KEY, Classification.builder()
+      .usage(Usage.builder().key("SYN").name("Aus bus minor L.").rank("SUBSPECIES")
+        .genericName("Aus").specificEpithet("bus").infraspecificEpithet("minor").build())
+      .acceptedUsage(Usage.builder().key("ACC").name("Aus major L.").rank("SPECIES").build())
+      .taxonomicStatus("SYNONYM")
+      .iucnRedListCategoryCode("VU")
+      .classification(List.of(
+        RankedName.builder().name("Animalia").rank("KINGDOM").key("N").build(),
+        RankedName.builder().name("Ausinus").rank("SUBGENUS").key("SG").build()))
+      .build()));
+
+    Map<String, String> map = OccurrenceMapReader.buildInterpretedOccurrenceMap(occurrence, COL_CHECKLIST_KEY);
+
+    assertEquals("SYN", map.get(GbifTerm.taxonKey.simpleName()));
+    assertEquals("Aus bus minor L.", map.get(DwcTerm.scientificName.simpleName()));
+    assertEquals("SUBSPECIES", map.get(DwcTerm.taxonRank.simpleName()));
+    assertEquals("Aus", map.get(DwcTerm.genericName.simpleName()));
+    assertEquals("bus", map.get(DwcTerm.specificEpithet.simpleName()));
+    assertEquals("minor", map.get(DwcTerm.infraspecificEpithet.simpleName()));
+    assertEquals("ACC", map.get(GbifTerm.acceptedTaxonKey.simpleName()));
+    assertEquals("Aus major L.", map.get(GbifTerm.acceptedScientificName.simpleName()));
+    assertEquals("SYNONYM", map.get(DwcTerm.taxonomicStatus.simpleName()));
+    assertEquals("VU", map.get(IucnTerm.iucnRedListCategory.simpleName()));
+    assertEquals("N", map.get(GbifTerm.kingdomKey.simpleName()));
+    assertEquals("SG", map.get(GbifTerm.subgenusKey.simpleName()));
+  }
+
+  /**
+   * Values missing from the requested checklist are left empty, not filled from the GBIF Backbone or verbatim values.
+   */
+  @Test
+  public void missingChecklistValuesAreNotFilledTest() {
+    Occurrence occurrence = backboneOccurrence();
+    for (Term term : List.of(DwcTerm.scientificName, DwcTerm.genericName, DwcTerm.specificEpithet,
+        DwcTerm.infraspecificEpithet, DwcTerm.taxonRank, DwcTerm.taxonomicStatus)) {
+      occurrence.setVerbatimField(term, "verbatim");
+    }
+    // no accepted usage
+    occurrence.setClassifications(Map.of(COL_CHECKLIST_KEY, Classification.builder()
+      .usage(Usage.builder().key("35R").name("Dothideales").rank("ORDER").build())
+      .build()));
+
+    Map<String, String> map = OccurrenceMapReader.buildInterpretedOccurrenceMap(occurrence, COL_CHECKLIST_KEY);
+
+    assertEquals("35R", map.get(GbifTerm.taxonKey.simpleName()));
+    assertEquals("Dothideales", map.get(DwcTerm.scientificName.simpleName()));
+    assertEquals("ORDER", map.get(DwcTerm.taxonRank.simpleName()));
+    for (Term term : List.of(DwcTerm.genericName, DwcTerm.specificEpithet, DwcTerm.infraspecificEpithet,
+        DwcTerm.taxonomicStatus, GbifTerm.acceptedTaxonKey, GbifTerm.acceptedScientificName,
+        GbifTerm.subgenusKey, IucnTerm.iucnRedListCategory)) {
+      assertNull(map.get(term.simpleName()), term.simpleName());
+    }
+  }
+
+  /** An occurrence with the GBIF Backbone taxonomic fields set. */
+  private static Occurrence backboneOccurrence() {
+    Occurrence occurrence = new Occurrence();
+    occurrence.setTaxonKey(95);
+    occurrence.setAcceptedTaxonKey(96);
+    occurrence.setScientificName("Backbone name");
+    occurrence.setAcceptedScientificName("Backbone accepted name");
+    occurrence.setTaxonRank(Rank.PHYLUM);
+    occurrence.setTaxonomicStatus(TaxonomicStatus.ACCEPTED);
+    occurrence.setGenericName("Backbonegenus");
+    occurrence.setSpecificEpithet("backbonespecies");
+    occurrence.setInfraspecificEpithet("backbonesubspecies");
+    occurrence.setSubgenusKey(97);
+    occurrence.setIucnRedListCategory("NE");
+    return occurrence;
   }
 }
