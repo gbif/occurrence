@@ -21,6 +21,7 @@ import org.gbif.api.model.occurrence.GadmFeature;
 import org.gbif.api.model.occurrence.Occurrence;
 import org.gbif.api.model.occurrence.VerbatimOccurrence;
 import org.gbif.api.util.IsoDateInterval;
+import org.gbif.api.v2.Usage;
 import org.gbif.api.vocabulary.Country;
 import org.gbif.api.vocabulary.EventIssue;
 import org.gbif.api.vocabulary.OccurrenceIssue;
@@ -143,28 +144,34 @@ public class OccurrenceMapReader {
     // Taxonomy terms
     if (occurrence.getClassifications() != null && occurrence.getClassifications().containsKey(checklistKey)){
       Classification classification = occurrence.getClassifications().get(checklistKey);
-      interpretedOccurrence.put(GbifTerm.taxonKey.simpleName(),
-        getSimpleValue(classification.getUsage().getKey()));
 
-      interpretedOccurrence.put(GbifTerm.acceptedTaxonKey.simpleName(),
-        getSimpleValue(classification.getAcceptedUsage().getKey()));
+      // All taxonomic values must come from the requested checklist. The taxonomic fields directly on the
+      // Occurrence (e.g. getScientificName()) are always from the GBIF Backbone, so must not be used here.
+      Usage usage = classification.getUsage();
+      if (usage != null) {
+        interpretedOccurrence.put(GbifTerm.taxonKey.simpleName(), getSimpleValue(usage.getKey()));
+        interpretedOccurrence.put(DwcTerm.scientificName.simpleName(), usage.getName());
+        interpretedOccurrence.put(DwcTerm.genericName.simpleName(), getSimpleValue(usage.getGenericName()));
+        interpretedOccurrence.put(DwcTerm.specificEpithet.simpleName(), usage.getSpecificEpithet());
+        interpretedOccurrence.put(DwcTerm.infraspecificEpithet.simpleName(), usage.getInfraspecificEpithet());
+        interpretedOccurrence.put(DwcTerm.taxonRank.simpleName(), getSimpleValue(usage.getRank()));
+      }
 
-      interpretedOccurrence.put(DwcTerm.scientificName.simpleName(), occurrence.getScientificName());
-      interpretedOccurrence.put(GbifTerm.acceptedScientificName.simpleName(), occurrence.getAcceptedScientificName());
+      Usage acceptedUsage = classification.getAcceptedUsage();
+      if (acceptedUsage != null) {
+        interpretedOccurrence.put(GbifTerm.acceptedTaxonKey.simpleName(), getSimpleValue(acceptedUsage.getKey()));
+        interpretedOccurrence.put(GbifTerm.acceptedScientificName.simpleName(), acceptedUsage.getName());
+      }
+
       interpretedOccurrence.put(GbifTerm.verbatimScientificName.simpleName(), occurrence.getVerbatimScientificName());
-      interpretedOccurrence.put(DwcTerm.genericName.simpleName(), getSimpleValue(occurrence.getGenericName()));
-      interpretedOccurrence.put(GbifTerm.subgenusKey.simpleName(), getSimpleValue(occurrence.getSubgenusKey()));
-      interpretedOccurrence.put(DwcTerm.specificEpithet.simpleName(), occurrence.getSpecificEpithet());
-      interpretedOccurrence.put(DwcTerm.infraspecificEpithet.simpleName(), occurrence.getInfraspecificEpithet());
-      interpretedOccurrence.put(DwcTerm.taxonRank.simpleName(), getSimpleValue(occurrence.getTaxonRank()));
-      interpretedOccurrence.put(DwcTerm.taxonomicStatus.simpleName(), getSimpleValue(occurrence.getTaxonomicStatus()));
+      interpretedOccurrence.put(DwcTerm.taxonomicStatus.simpleName(), getSimpleValue(classification.getTaxonomicStatus()));
       if (classification.getClassification() != null) {
         classification.getClassification().forEach(rankName -> {
           interpretedOccurrence.put(rankName.getRank().toLowerCase(), rankName.getName());
           interpretedOccurrence.put(rankName.getRank().toLowerCase() + "Key", rankName.getKey());
         });
       }
-      interpretedOccurrence.put(IucnTerm.iucnRedListCategory.simpleName(), getSimpleValue(occurrence.getIucnRedListCategory()));
+      interpretedOccurrence.put(IucnTerm.iucnRedListCategory.simpleName(), getSimpleValue(classification.getIucnRedListCategoryCode()));
       interpretedOccurrence.put(GbifTerm.environments.simpleName(), joinStrings(classification.getEnvironments()));
 
       // combine taxonomic issues for this classification, with non-taxonomic issues
