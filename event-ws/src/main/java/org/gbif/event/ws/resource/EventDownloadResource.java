@@ -68,7 +68,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 @Validated
 @RequestMapping(
     produces = {MediaType.APPLICATION_JSON_VALUE, "application/x-javascript"},
-    value = "experimental/event/download/request")
+    value = "event/download/request")
 @RefreshScope
 public class EventDownloadResource extends DownloadResource {
 
