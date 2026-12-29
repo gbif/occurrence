@@ -13,6 +13,8 @@
  */
 package org.gbif.occurrence.common.download;
 
+import org.gbif.api.model.occurrence.DownloadType;
+
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -28,5 +30,16 @@ public class DownloadUtilsTest {
   public void testNUllChar(){
     String testStr = "test";
     assertEquals(testStr, DownloadUtils.DELIMETERS_MATCH_PATTERN.matcher(testStr + NUL_CHAR).replaceAll(""));
+  }
+
+  @Test
+  public void testDownloadLink() {
+    assertEquals(
+        "http://api.test/v1/event/download/request/0000001-1.zip",
+        DownloadUtils.downloadLink("http://api.test/v1", "0000001-1", DownloadType.EVENT, ".zip"));
+    assertEquals(
+        "http://api.test/v1/occurrence/download/request/0000001-1.zip",
+        DownloadUtils.downloadLink(
+            "http://api.test/v1/", "0000001-1", DownloadType.OCCURRENCE, ".zip"));
   }
 }

@@ -101,7 +101,7 @@ import static org.gbif.event.ws.docs.OpenAPIUtils.*;
 @Experimental
 @RestController
 @RequestMapping(
-    value = "experimental/event",
+    value = "event",
     produces = {MediaType.APPLICATION_JSON_VALUE, "application/x-javascript"})
 public class EventResource {
 
